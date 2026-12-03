@@ -1,0 +1,172 @@
+SET local check_function_bodies = off;
+
+DROP FUNCTION "public"."save_bank"(uuid, integer, text, text, qbase.bank_visibility, uuid[], jsonb);
+
+CREATE OR REPLACE FUNCTION qbase.save_bank (
+  p_bank_id           uuid,
+  p_expected_revision integer,
+  p_title             text,
+  p_description       text,
+  p_visibility        qbase.bank_visibility,
+  p_tag_ids           uuid[],
+  p_nodes             jsonb
+)
+  RETURNS qbase.banks
+  LANGUAGE plpgsql
+  AS $function$
+declare
+  v_bank qbase.banks;
+begin
+  if p_title is null or btrim(p_title) = '' then
+    raise exception 'bank title is required' using errcode = '22023';
+  end if;
+
+  -- Auth + optimistic concurrency check, and the only bank write.
+  update qbase.banks b
+  set title = btrim(p_title),
+      description = coalesce(p_description, ''),
+      visibility = coalesce(p_visibility, 'private'::qbase.bank_visibility),
+      revision = b.revision + 1,
+      updated_at = now()
+  where b.id = p_bank_id
+    and b.revision = p_expected_revision
+    and (b.author_id = (select auth.uid()) or public.has_role('admin'))
+  returning b.* into v_bank;
+
+  if not found then
+    raise exception 'bank not found, stale revision, or not authorized'
+      using errcode = '40001';
+  end if;
+
+  drop table if exists _incoming_nodes;
+
+  create temp table _incoming_nodes on commit drop as
+  select
+    (t.node->>'id')::uuid as id,
+    nullif(t.node->>'parent_id', '')::uuid as parent_id,
+    coalesce(nullif(t.node->>'rank', ''), 'a0') as rank,
+    (t.node->>'kind')::qbase.bank_node_kind as kind,
+    nullif(btrim(t.node->>'folder_title'), '') as folder_title,
+    nullif(t.node->>'question_type', '')::qbase.question_type as question_type,
+    nullif(btrim(t.node->>'body'), '') as body,
+    nullif(t.node->>'explanation', '') as explanation,
+    case
+      when jsonb_typeof(t.node->'options') = 'array'
+      then array(select jsonb_array_elements_text(t.node->'options'))
+      else null::text[]
+    end as options,
+    (t.node->>'correct_index')::integer as correct_index
+  from jsonb_array_elements(coalesce(p_nodes, '[]'::jsonb)) as t(node);
+
+  if exists (select 1 from _incoming_nodes where id is null or kind is null) then
+    raise exception 'every node needs an id and kind' using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1 from qbase.bank_nodes n
+    join _incoming_nodes i on i.id = n.id
+    where n.bank_id <> p_bank_id
+  ) then
+    raise exception 'node id belongs to another bank' using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1 from _incoming_nodes
+    where kind = 'folder' and folder_title is null
+  ) then
+    raise exception 'folder nodes need a title' using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1 from _incoming_nodes
+    where kind = 'question' and (question_type is null or body is null)
+  ) then
+    raise exception 'question nodes need a type and body' using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1 from _incoming_nodes
+    where question_type = 'mcq'
+      and (options is null or cardinality(options) < 2 or correct_index is null)
+  ) then
+    raise exception 'mcq questions need options and a correct index'
+      using errcode = '22023';
+  end if;
+
+  -- Reconcile deletions. Cascades clear folder/question/subtype rows.
+  delete from qbase.bank_nodes n
+  where n.bank_id = p_bank_id
+    and not exists (select 1 from _incoming_nodes i where i.id = n.id);
+
+  -- Pass 1: insert/update all nodes with no parent, so every row exists before
+  -- parent ids are wired. This avoids FK ordering problems for deep trees.
+  insert into qbase.bank_nodes (id, bank_id, parent_id, rank, kind, updated_at)
+  select i.id, p_bank_id, null, i.rank, i.kind, now()
+  from _incoming_nodes i
+  on conflict (id) do update set
+    rank = excluded.rank,
+    kind = excluded.kind,
+    updated_at = excluded.updated_at;
+
+  -- Pass 2: wire parents once every node exists.
+  update qbase.bank_nodes n
+  set parent_id = i.parent_id
+  from _incoming_nodes i
+  where n.id = i.id and n.bank_id = p_bank_id;
+
+  insert into qbase.folders (node_id, title)
+  select i.id, i.folder_title
+  from _incoming_nodes i
+  where i.kind = 'folder'
+  on conflict (node_id) do update set title = excluded.title;
+
+  delete from qbase.folders f
+  using qbase.bank_nodes n
+  where f.node_id = n.id
+    and n.bank_id = p_bank_id
+    and n.kind <> 'folder';
+
+  insert into qbase.questions (node_id, type, body, explanation)
+  select i.id, i.question_type, i.body, i.explanation
+  from _incoming_nodes i
+  where i.kind = 'question'
+  on conflict (node_id) do update set
+    type = excluded.type,
+    body = excluded.body,
+    explanation = excluded.explanation;
+
+  delete from qbase.questions q
+  using qbase.bank_nodes n
+  where q.node_id = n.id
+    and n.bank_id = p_bank_id
+    and n.kind <> 'question';
+
+  insert into qbase.mcq_questions (question_id, options, correct_index)
+  select i.id, i.options, i.correct_index
+  from _incoming_nodes i
+  where i.question_type = 'mcq'
+  on conflict (question_id) do update set
+    options = excluded.options,
+    correct_index = excluded.correct_index;
+
+  delete from qbase.mcq_questions m
+  using qbase.questions q
+  join qbase.bank_nodes n on n.id = q.node_id
+  where m.question_id = q.node_id
+    and n.bank_id = p_bank_id
+    and q.type <> 'mcq';
+
+  delete from qbase.bank_tags where bank_id = p_bank_id;
+
+  insert into qbase.bank_tags (bank_id, tag_id)
+  select p_bank_id, t
+  from unnest(coalesce(p_tag_ids, '{}'::uuid[])) as t
+  on conflict do nothing;
+
+  return v_bank;
+end;
+$function$;
+
+REVOKE ALL ON FUNCTION "qbase"."save_bank"(uuid, integer, text, text, qbase.bank_visibility, uuid[], jsonb) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION "qbase"."save_bank"(uuid, integer, text, text, qbase.bank_visibility, uuid[], jsonb) TO "authenticated", "service_role";
