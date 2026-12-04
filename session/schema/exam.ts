@@ -11,7 +11,6 @@ export interface ExamInit {
   name: string;
   questionIds: readonly QuestionId[];
   currentQuestionId?: QuestionId;
-  scorePoints: number;
 }
 
 export default class Exam {
@@ -20,7 +19,6 @@ export default class Exam {
   readonly name: string;
   readonly questionIds: readonly QuestionId[];
   readonly currentQuestionId: QuestionId;
-  readonly scorePoints: number;
 
   constructor(props: ExamInit) {
     this.id = props.id || v4();
@@ -28,7 +26,6 @@ export default class Exam {
     this.name = props.name;
     this.questionIds = props.questionIds;
     this.currentQuestionId = props.currentQuestionId || props.questionIds[0];
-    this.scorePoints = props.scorePoints;
   }
 
   /** A copy of this exam pointing at a different current question. */

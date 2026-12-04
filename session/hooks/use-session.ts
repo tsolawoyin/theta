@@ -14,7 +14,6 @@ const sessionId = v4();
 
 const demoExam = new Exam({
   name: "Demo stuff",
-  scorePoints: 0,
   sessionId,
   questionIds: [
     "04091d65-4d91-4377-9ce7-bafc95acf8f4",
@@ -24,7 +23,6 @@ const demoExam = new Exam({
 
 const demoExam3 = new Exam({
   name: "Demo stuff3",
-  scorePoints: 0,
   sessionId,
   questionIds: [
     "79f6015b-826d-45be-b901-5a709974db77",
@@ -35,7 +33,6 @@ const demoExam3 = new Exam({
 
 const demoExam2 = new Exam({
   name: "Demo stuff 2",
-  scorePoints: 0,
   sessionId,
   questionIds: [
     "2d087c5f-ae42-4c79-b952-4bf25a37e901",
@@ -46,7 +43,6 @@ const demoExam2 = new Exam({
 
 const demoExam4 = new Exam({
   name: "Demo stuff 2",
-  scorePoints: 0,
   sessionId,
   questionIds: [
     "f8f11802-e587-4e2f-8378-0b6b41021089",

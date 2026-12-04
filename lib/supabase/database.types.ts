@@ -435,6 +435,189 @@ export type Database = {
       [_ in never]: never;
     };
   };
+  session: {
+    Tables: {
+      attempts: {
+        Row: {
+          answer: Json;
+          created_at: string;
+          exam_id: string;
+          first_answered_at: string | null;
+          flagged: boolean;
+          id: string;
+          immediate_feedback: boolean;
+          last_interacted_at: string | null;
+          presented_at: string | null;
+          question_id: string;
+          question_type: Database["qbase"]["Enums"]["question_type"];
+          question_version: number;
+          session_id: string;
+          session_mode: Database["session"]["Enums"]["session_mode"];
+          submitted_at: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          answer?: Json;
+          created_at?: string;
+          exam_id: string;
+          first_answered_at?: string | null;
+          flagged?: boolean;
+          id?: string;
+          immediate_feedback?: boolean;
+          last_interacted_at?: string | null;
+          presented_at?: string | null;
+          question_id: string;
+          question_type: Database["qbase"]["Enums"]["question_type"];
+          question_version?: number;
+          session_id: string;
+          session_mode: Database["session"]["Enums"]["session_mode"];
+          submitted_at?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          answer?: Json;
+          created_at?: string;
+          exam_id?: string;
+          first_answered_at?: string | null;
+          flagged?: boolean;
+          id?: string;
+          immediate_feedback?: boolean;
+          last_interacted_at?: string | null;
+          presented_at?: string | null;
+          question_id?: string;
+          question_type?: Database["qbase"]["Enums"]["question_type"];
+          question_version?: number;
+          session_id?: string;
+          session_mode?: Database["session"]["Enums"]["session_mode"];
+          submitted_at?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attempts_exam_id_fkey";
+            columns: ["exam_id"];
+            isOneToOne: false;
+            referencedRelation: "session_exams";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attempts_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attempts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      session_exams: {
+        Row: {
+          created_at: string;
+          current_question_id: string | null;
+          id: string;
+          name: string;
+          position: number;
+          question_ids: string[];
+          session_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          current_question_id?: string | null;
+          id?: string;
+          name: string;
+          position?: number;
+          question_ids?: string[];
+          session_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          current_question_id?: string | null;
+          id?: string;
+          name?: string;
+          position?: number;
+          question_ids?: string[];
+          session_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_exams_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sessions: {
+        Row: {
+          created_at: string;
+          current_exam_id: string | null;
+          duration_seconds: number | null;
+          id: string;
+          immediate_feedback: boolean;
+          mode: Database["session"]["Enums"]["session_mode"];
+          submitted_at: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          current_exam_id?: string | null;
+          duration_seconds?: number | null;
+          id?: string;
+          immediate_feedback?: boolean;
+          mode: Database["session"]["Enums"]["session_mode"];
+          submitted_at?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          current_exam_id?: string | null;
+          duration_seconds?: number | null;
+          id?: string;
+          immediate_feedback?: boolean;
+          mode?: Database["session"]["Enums"]["session_mode"];
+          submitted_at?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sessions_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+    Enums: {
+      session_mode: "study" | "exam";
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
 };
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
@@ -554,6 +737,11 @@ export const Constants = {
       bank_visibility: ["public", "private", "unlisted"],
       question_type: ["choice", "true_false", "short_answer", "numeric"],
       selection_mode: ["one", "any"],
+    },
+  },
+  session: {
+    Enums: {
+      session_mode: ["study", "exam"],
     },
   },
 } as const;

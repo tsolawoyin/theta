@@ -9,6 +9,9 @@ import type {
   FolderRow,
   NumericQuestionRow,
   QuestionRow,
+  SessionAttemptRow,
+  SessionExamRow,
+  SessionRow,
   ShortAnswerQuestionRow,
   TagRow,
   TrueFalseQuestionRow,
@@ -38,6 +41,9 @@ export type LocalBankDraft = {
   saved_at: string
   snapshot: BankDraftSnapshot
 } & LocalMeta
+export type LocalSession = SessionRow & LocalMeta
+export type LocalSessionExam = SessionExamRow & LocalMeta
+export type LocalSessionAttempt = SessionAttemptRow & LocalMeta
 
 export class QbaseDatabase extends Dexie {
   banks!: EntityTable<LocalBank, 'id'>
@@ -52,6 +58,9 @@ export class QbaseDatabase extends Dexie {
   shortAnswerQuestions!: EntityTable<LocalShortAnswerQuestion, 'question_id'>
   numericQuestions!: EntityTable<LocalNumericQuestion, 'question_id'>
   drafts!: EntityTable<LocalBankDraft, 'bank_id'>
+  sessions!: EntityTable<LocalSession, 'id'>
+  sessionExams!: EntityTable<LocalSessionExam, 'id'>
+  attempts!: EntityTable<LocalSessionAttempt, 'id'>
 
   constructor() {
     super('qbase')
@@ -88,6 +97,13 @@ export class QbaseDatabase extends Dexie {
       mcqQuestions: null,
       multipleResponseQuestions: null,
       choiceQuestions: 'question_id',
+    })
+
+    this.version(7).stores({
+      sessions: 'id, user_id, updated_at, submitted_at, _dirty',
+      sessionExams: 'id, session_id, [session_id+position]',
+      attempts:
+        'id, session_id, [session_id+exam_id+question_id], user_id, question_id, submitted_at, _dirty',
     })
   }
 }

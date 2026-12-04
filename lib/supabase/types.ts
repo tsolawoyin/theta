@@ -57,3 +57,17 @@ export type ShortAnswerQuestionUpdate =
 export type NumericQuestionRow = Database["qbase"]["Tables"]["numeric_questions"]["Row"];
 export type NumericQuestionInsert = Database["qbase"]["Tables"]["numeric_questions"]["Insert"];
 export type NumericQuestionUpdate = Database["qbase"]["Tables"]["numeric_questions"]["Update"];
+
+export type SessionMode = Database["session"]["Enums"]["session_mode"];
+
+export type SessionRow = Database["session"]["Tables"]["sessions"]["Row"];
+export type SessionInsert = Database["session"]["Tables"]["sessions"]["Insert"];
+export type SessionUpdate = Database["session"]["Tables"]["sessions"]["Update"];
+
+export type SessionExamRow = Database["session"]["Tables"]["session_exams"]["Row"];
+export type SessionExamInsert = Database["session"]["Tables"]["session_exams"]["Insert"];
+export type SessionExamUpdate = Database["session"]["Tables"]["session_exams"]["Update"];
+
+export type SessionAttemptRow = Database["session"]["Tables"]["attempts"]["Row"];
+export type SessionAttemptInsert = Database["session"]["Tables"]["attempts"]["Insert"];
+export type SessionAttemptUpdate = Database["session"]["Tables"]["attempts"]["Update"];
