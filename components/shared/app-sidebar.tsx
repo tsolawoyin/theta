@@ -28,20 +28,6 @@ const navItems: NavItem[] = [
     isActive: (pathname) => pathname === "/",
   },
   {
-    title: "My banks",
-    url: "/banks",
-    isActive: (pathname) =>
-      pathname === "/banks" ||
-      pathname === "/new" ||
-      (pathname.startsWith("/bank/") && !pathname.includes("/print")),
-  },
-  {
-    title: "Browse",
-    url: "/banks/browse",
-    isActive: (pathname) =>
-      pathname === "/banks/browse" || pathname.startsWith("/banks/browse/"),
-  },
-  {
     title: "New session",
     url: "/session/new",
     isActive: (pathname) => pathname === "/session/new",

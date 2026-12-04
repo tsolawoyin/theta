@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, Settings2, LibraryBig } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 
 import AppHeader from "@/components/shared/app-header";
 import AppShell from "@/components/shared/app-shell";
@@ -39,10 +39,6 @@ export default function Page() {
             <Link href="/session/new" className={cn(quietRowClass)}>
               <Plus className="size-4 shrink-0 text-muted-foreground" />
               New session
-            </Link>
-            <Link href="/banks" className={cn(quietRowClass)}>
-              <LibraryBig className="size-4 shrink-0 text-muted-foreground" />
-              My banks
             </Link>
             <Link href="/settings" className={cn(quietRowClass)}>
               <Settings2 className="size-4 shrink-0 text-muted-foreground" />
