@@ -1,10 +1,10 @@
-import type { QbaseDatabase } from "@/lib/dexie/db";
+import type { ThetaDatabase } from "@/lib/dexie/db";
 import Session, { type SessionId } from "../schema/session";
 import Exam from "../schema/exam";
 import { enqueueLocalWrite } from "./local-writes";
 
 export function saveSession(
-  db: QbaseDatabase,
+  db: ThetaDatabase,
   session: Session,
   userId: string,
 ) {
@@ -47,7 +47,7 @@ export function saveSession(
 }
 
 export async function loadSession(
-  db: QbaseDatabase,
+  db: ThetaDatabase,
   id: SessionId,
 ): Promise<Session | null> {
   const row = await db.sessions.get(id);

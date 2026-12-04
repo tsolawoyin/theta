@@ -182,7 +182,7 @@ export default function PrintView({
                   {sections.length === 1 ? "section" : "sections"} · v{bank.revision}
                 </p>
                 <p>
-                  Printed from Qbase ·{" "}
+                  Printed from theta ·{" "}
                   {new Date().toLocaleDateString(undefined, {
                     year: "numeric",
                     month: "long",

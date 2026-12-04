@@ -45,7 +45,7 @@ export type LocalSession = SessionRow & LocalMeta
 export type LocalSessionExam = SessionExamRow & LocalMeta
 export type LocalSessionAttempt = SessionAttemptRow & LocalMeta
 
-export class QbaseDatabase extends Dexie {
+export class ThetaDatabase extends Dexie {
   banks!: EntityTable<LocalBank, 'id'>
   users!: EntityTable<LocalUser, 'id'>
   tags!: EntityTable<LocalTag, 'id'>
@@ -63,7 +63,7 @@ export class QbaseDatabase extends Dexie {
   attempts!: EntityTable<LocalSessionAttempt, 'id'>
 
   constructor() {
-    super('qbase')
+    super('theta')
 
     this.version(1).stores({
       banks: 'id, author_id, visibility, updated_at',

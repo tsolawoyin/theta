@@ -26,7 +26,7 @@ import type {
   LocalShortAnswerQuestion,
   LocalTag,
   LocalTrueFalseQuestion,
-  QbaseDatabase,
+  ThetaDatabase,
 } from "@/lib/dexie/db";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type {
@@ -106,7 +106,7 @@ function authorForBank(rows: BankRows, viewer: User | null): User {
   return new User({
     id: rows.bank.author_id,
     email: "",
-    username: "Qbase user",
+    username: "theta user",
   });
 }
 
@@ -187,7 +187,7 @@ function dtoRows(bankId: string, dtos: BankNodeDto[]) {
   };
 }
 
-export function createBankRepository(supabase: Supabase, db: QbaseDatabase) {
+export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
   /** Resolve TagRefs to canonical rows, inserting only new slugs. */
   async function resolveTags(tags: TagRef[]): Promise<TagRow[]> {
     if (tags.length === 0) return [];

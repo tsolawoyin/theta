@@ -1,4 +1,4 @@
--- Default tags for Qbase.
+-- Default tags for theta.
 --
 -- Loaded automatically by `supabase db reset` (see [db.seed] in config.toml).
 -- Safe to re-run: tags that already exist are left untouched.

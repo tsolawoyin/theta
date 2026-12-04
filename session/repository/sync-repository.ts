@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type {
-  QbaseDatabase,
+  ThetaDatabase,
   LocalSession,
   LocalSessionAttempt,
   LocalSessionExam,
@@ -76,7 +76,7 @@ const inFlightPushes = new Map<SessionId, Promise<SessionPushResult>>();
 
 export function pushSessionAggregate(
   supabase: Supabase,
-  db: QbaseDatabase,
+  db: ThetaDatabase,
   sessionId: SessionId,
 ): Promise<SessionPushResult> {
   const existing = inFlightPushes.get(sessionId);
@@ -91,7 +91,7 @@ export function pushSessionAggregate(
 
 async function pushSessionAggregateNow(
   supabase: Supabase,
-  db: QbaseDatabase,
+  db: ThetaDatabase,
   sessionId: SessionId,
 ): Promise<SessionPushResult> {
   // Writes enqueued before this flush must be visible to the push.
@@ -191,7 +191,7 @@ async function pushSessionAggregateNow(
  */
 export async function pullSessionAggregate(
   supabase: Supabase,
-  db: QbaseDatabase,
+  db: ThetaDatabase,
   sessionId: SessionId,
   userId: string,
 ): Promise<boolean> {

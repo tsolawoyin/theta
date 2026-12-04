@@ -40,6 +40,11 @@ const navItems: NavItem[] = [
     isActive: (pathname) =>
       pathname === "/banks/browse" || pathname.startsWith("/banks/browse/"),
   },
+  {
+    title: "New session",
+    url: "/session/new",
+    isActive: (pathname) => pathname === "/session/new",
+  },
 ];
 
 const rowClass =
@@ -89,12 +94,10 @@ export default function AppSidebar() {
             href="/"
             onClick={handleNavigate}
             className="flex min-h-10 items-center gap-2.5 rounded-lg px-1.5 text-sidebar-foreground transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            aria-label="Qbase home"
+            aria-label="theta home"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sidebar-foreground font-mono text-[13px] font-semibold text-sidebar">
-              Q
-            </span>
-            <span className="text-[18px] font-semibold tracking-tight">Qbase</span>
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sidebar-foreground font-mono text-[13px] font-semibold text-sidebar">t</span>
+            <span className="text-[18px] font-semibold tracking-tight">theta</span>
           </Link>
           <button
             type="button"

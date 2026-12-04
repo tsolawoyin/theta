@@ -1,5 +1,5 @@
 export const THEME_STORAGE_KEY = "theme";
-export const THEME_COOKIE = "qbase-theme";
+export const THEME_COOKIE = "theta-theme";
 export const MANIFEST_URL = "/manifest.webmanifest";
 
 export const THEME_COLORS = {

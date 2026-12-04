@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import MenuButton from "@/components/design/menu-button";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 type AppHeaderProps = {
@@ -24,7 +24,8 @@ export default function AppHeader({ title, className }: AppHeaderProps) {
           {title}
         </div>
       ) : null}
-      <MenuButton />
+      {/* Restored sidebar trigger */}
+      <SidebarTrigger />
     </header>
   );
 }

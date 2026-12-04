@@ -11,8 +11,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
 
   return {
     id: "/",
-    name: "Qbase",
-    short_name: "Qbase",
+    name: "theta",
+    short_name: "theta",
     description: "Build question banks, share them, and study from them.",
     start_url: "/",
     scope: "/",

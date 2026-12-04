@@ -1,84 +1,177 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { v4 } from "uuid";
 
 import { useDb, useSupabase } from "@/app/provider/app-provider";
+import { useAuth } from "@/user/provider/user-provider";
+import { useLocalBanks } from "@/bank/hooks/use-local-banks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import Exam from "@/session/schema/exam";
 import Session, { type SessionMode } from "@/session/schema/session";
 import { saveSession } from "@/session/repository/session-repository";
 import { pushSessionAggregate } from "@/session/repository/sync-repository";
-import { useAuth } from "@/user/provider/user-provider";
 
-const DEMO_QUESTION_IDS = [
-  "04091d65-4d91-4377-9ce7-bafc95acf8f4",
-  "419d4b2b-9886-4fe0-aa2b-2c84160c91f2",
-  "79f6015b-826d-45be-b901-5a709974db77",
-  "d0b28138-7f53-4efa-b1f6-fdd24f456470",
-  "e4f393e7-a429-4d86-af12-e520a5ca0ba1",
-  "2d087c5f-ae42-4c79-b952-4bf25a37e901",
-  "a05bbaf1-363b-4cbd-9d6a-42e734aa9dc6",
-  "ab889e84-18be-445d-8b74-a6468d5853b7",
-];
+const DEFAULT_DURATION_MINUTES = 10;
+const DEFAULT_QUESTION_COUNT = 10;
+
+/** Fisher-Yates shuffle. Returns a new array. */
+function shuffle<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function toPositiveInt(value: string): number | null {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
 
 export default function NewSessionPage() {
   const db = useDb();
   const supabase = useSupabase();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const {
+    banks: localBanks,
+    loading: banksLoading,
+    error: banksError,
+  } = useLocalBanks();
+
   const [mode, setMode] = useState<SessionMode>("exam");
   const [immediateFeedback, setImmediateFeedback] = useState(false);
-  const [durationMinutes, setDurationMinutes] = useState(10);
+  // Number inputs are kept as strings so the user can clear and retype them.
+  const [durationInput, setDurationInput] = useState(
+    String(DEFAULT_DURATION_MINUTES),
+  );
+  const [countInput, setCountInput] = useState(String(DEFAULT_QUESTION_COUNT));
+  const [bankId, setBankId] = useState("");
+  const [loaded, setLoaded] = useState<{ bankId: string; ids: string[] } | null>(
+    null,
+  );
   const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const bankOptions = useMemo(
+    () =>
+      (localBanks ?? []).map((bank) => ({
+        value: bank.id,
+        label: bank.title ?? `Bank ${bank.id.substring(0, 8)}`,
+      })),
+    [localBanks],
+  );
+
+  // Load the selected bank's question IDs from Dexie.
+  useEffect(() => {
+    if (!bankId) return;
+    let cancelled = false;
+
+    // Questions link to a bank via `bank_nodes`. Find question nodes for this
+    // bank, then load their rows from the `questions` table.
+    db.nodes
+      .where("bank_id")
+      .equals(bankId)
+      .and((node) => node.kind === "question")
+      .toArray()
+      .then(async (nodes) => {
+        const ids = nodes.map((node) => node.id);
+        const questions = await db.questions.bulkGet(ids);
+        if (cancelled) return;
+        const questionIds = questions
+          .filter((q): q is NonNullable<typeof q> => Boolean(q))
+          .map((q) => q.node_id);
+        setLoaded({ bankId, ids: questionIds });
+      })
+      .catch((error) => {
+        console.error("Failed to load questions", error);
+        if (!cancelled) setErrorMessage("Could not load this bank's questions.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [db, bankId]);
+
+  // null means "not loaded yet" (or still showing a previous bank's result).
+  const questionIds = loaded && loaded.bankId === bankId ? loaded.ids : null;
+  const available = questionIds?.length ?? 0;
+  const questionCount = toPositiveInt(countInput);
+  const duration = toPositiveInt(durationInput);
+
+  let validationMessage: string | null = null;
+  if (!authLoading && !user) validationMessage = "Sign in to create a session.";
+  else if (!bankId) validationMessage = "Select a bank.";
+  else if (questionIds && available === 0)
+    validationMessage = "This bank has no questions on this device.";
+  else if (questionCount === null)
+    validationMessage = "Enter a question count of at least 1.";
+  else if (mode === "exam" && duration === null)
+    validationMessage = "Enter a duration of at least 1 minute.";
+
+  const canCreate =
+    !authLoading && !saving && questionIds !== null && !validationMessage;
 
   const create = async () => {
-    if (!user?.id) return;
+    if (!canCreate || !user?.id || !questionIds || questionCount === null) return;
+
     setSaving(true);
+    setErrorMessage(null);
     try {
       const sessionId = v4();
+      const bankName =
+        bankOptions.find((o) => o.value === bankId)?.label ?? "Exam";
       const exam = new Exam({
         sessionId,
-        name: "Demo Exam",
-        questionIds: DEMO_QUESTION_IDS,
+        name: bankName,
+        questionIds: shuffle(questionIds).slice(0, questionCount),
       });
-      const exams = new Map([[exam.id, exam]]);
 
+      const common = {
+        id: sessionId,
+        createdAt: Date.now(),
+        submittedAt: null,
+        exams: new Map([[exam.id, exam]]),
+      };
       const session =
         mode === "study"
           ? new Session({
-              id: sessionId,
+              ...common,
               mode: "study",
               immediateFeedback,
               durationSeconds: null,
-              createdAt: Date.now(),
-              submittedAt: null,
-              exams,
             })
           : new Session({
-              id: sessionId,
+              ...common,
               mode: "exam",
               immediateFeedback,
-              durationSeconds: Math.max(1, durationMinutes) * 60,
-              createdAt: Date.now(),
-              submittedAt: null,
-              exams,
+              durationSeconds: (duration ?? DEFAULT_DURATION_MINUTES) * 60,
             });
 
       await saveSession(db, session, user.id);
 
-      // Local save already succeeded; a sync failure must not block the user.
-      try {
-        await pushSessionAggregate(supabase, db, sessionId);
-      } catch (error) {
+      // Sync in the background so a slow or offline network doesn't block the user.
+      void pushSessionAggregate(supabase, db, session.id).catch((error) => {
         console.error("Failed to sync new session", error);
-      }
+      });
 
+      // `saving` stays true on success to prevent a double submit while navigating.
       router.push(`/session/${sessionId}`);
-    } finally {
+    } catch (error) {
+      console.error("Failed to create session", error);
+      setErrorMessage("Could not create the session. Please try again.");
       setSaving(false);
     }
   };
@@ -90,65 +183,121 @@ export default function NewSessionPage() {
           <CardTitle>Create session</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          {loading ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
-          ) : !user ? (
-            <p className="text-sm text-muted-foreground">
-              Sign in to create a session.
-            </p>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label>Mode</Label>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant={mode === "study" ? "default" : "outline"}
-                    onClick={() => setMode("study")}
-                  >
-                    Study
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={mode === "exam" ? "default" : "outline"}
-                    onClick={() => setMode("exam")}
-                  >
-                    Exam
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <Label htmlFor="if">Immediate feedback</Label>
+          <div className="space-y-2">
+            <Label>Mode</Label>
+            <div className="flex gap-2">
+              {(["study", "exam"] as const).map((value) => (
                 <Button
-                  id="if"
+                  key={value}
                   type="button"
-                  variant={immediateFeedback ? "default" : "outline"}
-                  onClick={() => setImmediateFeedback((v) => !v)}
+                  className="capitalize"
+                  aria-pressed={mode === value}
+                  variant={mode === value ? "default" : "outline"}
+                  onClick={() => setMode(value)}
                 >
-                  {immediateFeedback ? "On" : "Off"}
+                  {value}
                 </Button>
-              </div>
+              ))}
+            </div>
+          </div>
 
-              {mode === "exam" && (
-                <div className="space-y-2">
-                  <Label htmlFor="duration">Duration (minutes)</Label>
-                  <input
-                    id="duration"
-                    type="number"
-                    min={1}
-                    value={durationMinutes}
-                    onChange={(e) => setDurationMinutes(Number(e.target.value || 1))}
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                  />
-                </div>
-              )}
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="feedback">Immediate feedback</Label>
+            <Button
+              id="feedback"
+              type="button"
+              aria-pressed={immediateFeedback}
+              variant={immediateFeedback ? "default" : "outline"}
+              onClick={() => setImmediateFeedback((v) => !v)}
+            >
+              {immediateFeedback ? "On" : "Off"}
+            </Button>
+          </div>
 
-              <Button type="button" className="w-full" onClick={create} disabled={saving}>
-                {saving ? "Creating..." : "Create session"}
-              </Button>
-            </>
+          {mode === "exam" && (
+            <div className="space-y-2">
+              <Label htmlFor="duration">Duration (minutes)</Label>
+              <input
+                id="duration"
+                type="number"
+                min={1}
+                value={durationInput}
+                onChange={(e) => setDurationInput(e.target.value)}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              />
+            </div>
           )}
+
+          <div className="space-y-2">
+            <Label htmlFor="bank">Bank</Label>
+            <Select
+              value={bankId || null}
+              onValueChange={(value) => {
+                setBankId(value ?? "");
+                setErrorMessage(null);
+              }}
+              disabled={banksLoading || saving}
+            >
+              <SelectTrigger id="bank" className="w-full">
+                <SelectValue
+                  placeholder={banksLoading ? "Loading banks..." : "Select a bank"}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {bankOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {banksError && (
+              <p className="text-xs text-destructive">Could not load banks.</p>
+            )}
+            {!banksLoading && !banksError && bankOptions.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No banks on this device yet.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="count">Number of questions</Label>
+            <input
+              id="count"
+              type="number"
+              min={1}
+              max={available || undefined}
+              value={countInput}
+              onChange={(e) => setCountInput(e.target.value)}
+              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+            />
+            {bankId && (
+              <p className="text-xs text-muted-foreground">
+                {questionIds === null
+                  ? "Counting questions..."
+                  : `${available} available. This session will use ${Math.min(questionCount ?? 0, available)}.`}
+              </p>
+            )}
+          </div>
+
+          {(errorMessage ?? validationMessage) && (
+            <p
+              role="status"
+              className={`text-sm ${errorMessage ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {errorMessage ?? validationMessage}
+            </p>
+          )}
+
+          <Button
+            type="button"
+            className="w-full"
+            onClick={create}
+            disabled={!canCreate}
+          >
+            {saving ? "Creating..." : "Create session"}
+          </Button>
         </CardContent>
       </Card>
     </main>

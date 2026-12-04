@@ -78,7 +78,7 @@ export default function SettingsPage() {
           <SettingsSectionHeading
             number="01 / Appearance"
             title="Theme"
-            description="Choose how Qbase looks on this device."
+            description="Choose how theta looks on this device."
           />
           <div
             className={cn(

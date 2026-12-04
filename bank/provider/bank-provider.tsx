@@ -132,7 +132,7 @@ export default function BankProvider({
   // sync with the bank the client actually loaded. Print has its own metadata.
   useEffect(() => {
     if (isPreview || !bankTitle) return;
-    document.title = `${bankTitle} · Qbase`;
+    document.title = `${bankTitle} · theta`;
   }, [bankTitle, isPreview]);
 
   // Every mutation goes through this setter, so the previous snapshot is kept

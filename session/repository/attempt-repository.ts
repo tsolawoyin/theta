@@ -1,4 +1,4 @@
-import type { QbaseDatabase, LocalSessionAttempt } from "@/lib/dexie/db";
+import type { ThetaDatabase, LocalSessionAttempt } from "@/lib/dexie/db";
 import type { SessionId } from "../schema/session";
 import { enqueueLocalWrite } from "./local-writes";
 import {
@@ -91,13 +91,13 @@ function fromRow(row: LocalSessionAttempt): SessionAttempt {
   });
 }
 
-export function saveAttempt(db: QbaseDatabase, attempt: SessionAttempt) {
+export function saveAttempt(db: ThetaDatabase, attempt: SessionAttempt) {
   return enqueueLocalWrite(async () => {
     await db.attempts.put(toRow(attempt));
   });
 }
 
-export function saveAttempts(db: QbaseDatabase, attempts: SessionAttempt[]) {
+export function saveAttempts(db: ThetaDatabase, attempts: SessionAttempt[]) {
   if (attempts.length === 0) return Promise.resolve();
   return enqueueLocalWrite(async () => {
     await db.attempts.bulkPut(attempts.map(toRow));
@@ -105,7 +105,7 @@ export function saveAttempts(db: QbaseDatabase, attempts: SessionAttempt[]) {
 }
 
 export async function loadAttempts(
-  db: QbaseDatabase,
+  db: ThetaDatabase,
   sessionId: SessionId,
 ): Promise<SessionAttempt[]> {
   const rows = await db.attempts.where("session_id").equals(sessionId).toArray();

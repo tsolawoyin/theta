@@ -22,9 +22,9 @@ import {
 // request time instead of being prerendered with a device-dependent color.
 export const instant = false;
 
-const APP_NAME = "Qbase";
-const APP_DEFAULT_TITLE = "Qbase";
-const APP_TITLE_TEMPLATE = "%s - Qbase";
+const APP_NAME = "theta";
+const APP_DEFAULT_TITLE = "theta";
+const APP_TITLE_TEMPLATE = "%s - theta";
 const APP_DESCRIPTION = "Build question banks, share them, and study from them.";
 
 const plexSans = IBM_Plex_Sans({
