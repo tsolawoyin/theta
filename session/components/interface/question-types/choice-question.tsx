@@ -21,20 +21,26 @@ export default function ChoiceQuestion({
   attempt,
   locked = false,
   feedback,
+  optionOrderShown,
   onChange,
 }: {
   question: Choice;
   attempt?: ChoiceAttempt;
   locked?: boolean;
   feedback?: ChoiceFeedback;
+  /** Mapping: displayed position -> canonical option index. Identity if absent. */
+  optionOrderShown?: number[];
+  /** Emits canonical option indices. */
   onChange: (selectedOptionIds: number[]) => void;
 }) {
   const isSingle = question.selectionMode === "one";
-  const picked =
+  const pickedCanonical =
     isSingle && attempt?.selectedOptionIds.length
       ? attempt.selectedOptionIds[0]
       : null;
-  const selected = new Set(isSingle ? [] : (attempt?.selectedOptionIds ?? []));
+  const selectedCanonical = new Set(
+    isSingle ? [] : (attempt?.selectedOptionIds ?? []),
+  );
   const showFeedback = feedback?.show ?? false;
   const correctSet = new Set(feedback?.correctIndices ?? []);
 
@@ -44,11 +50,23 @@ export default function ChoiceQuestion({
     );
   }
 
-  const renderOption = (option: string, index: number, input: React.ReactNode) => {
-    const id = `${question.id}-option-${index}`;
-    const active = isSingle ? picked === index : selected.has(index);
-    const label = OPTION_LABELS[index] ?? String(index + 1);
-    const isCorrectOption = correctSet.has(index);
+  const displayOrder =
+    optionOrderShown && optionOrderShown.length === question.options.length
+      ? optionOrderShown
+      : question.options.map((_, i) => i);
+
+  const renderOption = (
+    canonicalIndex: number,
+    displayedPos: number,
+    input: React.ReactNode,
+  ) => {
+    const option = question.options[canonicalIndex];
+    const id = `${question.id}-option-${canonicalIndex}`;
+    const active = isSingle
+      ? pickedCanonical === canonicalIndex
+      : selectedCanonical.has(canonicalIndex);
+    const label = OPTION_LABELS[displayedPos] ?? String(displayedPos + 1);
+    const isCorrectOption = correctSet.has(canonicalIndex);
     const isWrongSelection = showFeedback && active && !isCorrectOption;
     const isCorrectSelection = showFeedback && active && isCorrectOption;
     const isMissedCorrect = showFeedback && !active && isCorrectOption;
@@ -118,18 +136,18 @@ export default function ChoiceQuestion({
       {isSingle ? (
         <RadioGroup
           aria-label="Answer options"
-          value={picked === null ? "" : String(picked)}
+          value={pickedCanonical === null ? "" : String(pickedCanonical)}
           onValueChange={(next) => !locked && onChange([Number(next)])}
           disabled={locked}
           className="gap-2.5"
         >
-          {question.options.map((option, index) =>
+          {displayOrder.map((canonicalIndex, displayedPos) =>
             renderOption(
-              option,
-              index,
+              canonicalIndex,
+              displayedPos,
               <RadioGroupItem
-                id={`${question.id}-option-${index}`}
-                value={String(index)}
+                id={`${question.id}-option-${canonicalIndex}`}
+                value={String(canonicalIndex)}
                 className="sr-only"
               />,
             ),
@@ -141,20 +159,20 @@ export default function ChoiceQuestion({
           aria-label="Answer options"
           className="flex flex-col gap-2.5"
         >
-          {question.options.map((option, index) => {
-            const id = `${question.id}-option-${index}`;
+          {displayOrder.map((canonicalIndex, displayedPos) => {
+            const id = `${question.id}-option-${canonicalIndex}`;
             return renderOption(
-              option,
-              index,
+              canonicalIndex,
+              displayedPos,
               <Checkbox
                 id={id}
-                checked={selected.has(index)}
+                checked={selectedCanonical.has(canonicalIndex)}
                 disabled={locked}
                 onCheckedChange={(checked) => {
                   if (locked) return;
-                  const next = new Set(selected);
-                  if (checked) next.add(index);
-                  else next.delete(index);
+                  const next = new Set(selectedCanonical);
+                  if (checked) next.add(canonicalIndex);
+                  else next.delete(canonicalIndex);
                   onChange([...next].sort((a, b) => a - b));
                 }}
                 className="sr-only"

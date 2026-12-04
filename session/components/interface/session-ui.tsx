@@ -1,7 +1,7 @@
 "use client";
 
 import { Flag } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   Choice,
@@ -36,17 +36,64 @@ export default function SessionUI() {
     loading,
     getAttempt,
     upsertAttempt,
-    submitAllUnsubmitted,
+    setSessionAttempts,
+    questionShuffles,
   } = useSession();
   const { user } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { remainingSeconds } = useSessionTimer(session);
 
+  const finalizeSession = useCallback(
+    (submittedAt: number) => {
+      if (!session) return;
+      const nextAttempts = [...session.exams.values()].flatMap((exam) =>
+        exam.questionIds.map((questionId) => {
+          const existing = getAttempt(exam.id, questionId);
+          if (existing) {
+            return existing.submittedAt === null
+              ? withSubmittedAt(existing, submittedAt)
+              : existing;
+          }
+
+          const question = questions.find((q) => q.id === questionId);
+          if (!question) return null;
+
+          const base = {
+            userId: user?.id ?? "",
+            sessionId: session.id,
+            examId: exam.id,
+            questionId: question.id,
+            questionVersion: 1,
+            sessionMode: session.mode,
+            immediateFeedback: session.immediateFeedback,
+            presentedAt: submittedAt,
+            submittedAt,
+            firstAnsweredAt: null,
+            lastInteractedAt: submittedAt,
+            flagged: false,
+          } as const;
+
+          if (question instanceof Choice)
+            return new ChoiceAttempt({ ...base, questionType: "choice", selectedOptionIds: [] });
+          if (question instanceof TrueFalse)
+            return new TrueFalseAttempt({ ...base, questionType: "true_false", value: null });
+          if (question instanceof ShortAnswer)
+            return new ShortAnswerAttempt({ ...base, questionType: "short_answer", text: "" });
+          if (question instanceof Numeric)
+            return new NumericAttempt({ ...base, questionType: "numeric", value: null });
+          return null;
+        }),
+      ).filter((a): a is NonNullable<typeof a> => a !== null);
+
+      setSessionAttempts(nextAttempts);
+      setSession(session.submit(submittedAt));
+    },
+    [session, questions, user?.id, getAttempt, setSessionAttempts, setSession],
+  );
+
   const handleSubmit = () => {
     if (!session) return;
-    const submittedAt = Date.now();
-    submitAllUnsubmitted(submittedAt);
-    setSession(session.submit(submittedAt));
+    finalizeSession(Date.now());
   };
 
   useEffect(() => {
@@ -55,14 +102,13 @@ export default function SessionUI() {
     if (session.durationSeconds === null) return;
     if (session.submittedAt !== null) return;
     if (remainingSeconds === 0) {
-      const submittedAt = Date.now();
-      submitAllUnsubmitted(submittedAt);
-      setSession(session.submit(submittedAt));
+      finalizeSession(Date.now());
     }
-  }, [remainingSeconds, session, setSession, submitAllUnsubmitted]);
+  }, [remainingSeconds, session, finalizeSession]);
 
   useEffect(() => {
     if (!session) return;
+    if (session.submittedAt !== null) return;
 
     const exam = session.exams.get(session.currentExamId);
     if (!exam) return;
@@ -93,7 +139,6 @@ export default function SessionUI() {
           ...base,
           questionType: "choice",
           selectedOptionIds: [],
-          optionOrderShown: question.options.map((_, index) => index),
         }),
       );
       return;
@@ -229,6 +274,7 @@ export default function SessionUI() {
           size="icon"
           aria-label="Flag this question"
           aria-pressed={!!attempt?.flagged}
+          disabled={session.submittedAt != null}
           className={cn(
             "-mr-2.5 size-11 rounded-full",
             attempt?.flagged
@@ -261,7 +307,6 @@ export default function SessionUI() {
                   ...common,
                   questionType: "choice",
                   selectedOptionIds: attempt.selectedOptionIds,
-                  optionOrderShown: attempt.optionOrderShown,
                 }),
               );
               return;
@@ -317,6 +362,9 @@ export default function SessionUI() {
           immediateFeedback={session.immediateFeedback}
           sessionSubmittedAt={session.submittedAt}
           onChange={upsertAttempt}
+          optionOrderShown={
+            questionShuffles.get(currentQuestion.id) ?? undefined
+          }
         />
       </div>
 

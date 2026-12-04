@@ -43,7 +43,6 @@ export function withSubmittedAt(attempt: SessionAttempt, submittedAt: number): S
       ...common,
       questionType: "choice",
       selectedOptionIds: attempt.selectedOptionIds,
-      optionOrderShown: attempt.optionOrderShown,
     });
   }
 

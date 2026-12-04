@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import Session, { SessionId } from "../schema/session";
-import { Question } from "@/bank/schema/question";
+import { Choice, Question } from "@/bank/schema/question";
 import { QuestionId } from "@/bank/schema/constant";
 import { fetchQuestionsByIds } from "@/bank/repository/question-repository";
+import { shuffleChoiceQuestion } from "@/session/lib/shuffle-options";
 import { useSupabase } from "@/app/provider/app-provider";
 import Exam from "../schema/exam";
 import { v4 } from "uuid";
@@ -18,23 +19,52 @@ const demoExam = new Exam({
   questionIds: [
     "04091d65-4d91-4377-9ce7-bafc95acf8f4",
     "419d4b2b-9886-4fe0-aa2b-2c84160c91f2",
+  ],
+});
+
+const demoExam3 = new Exam({
+  name: "Demo stuff3",
+  scorePoints: 0,
+  sessionId,
+  questionIds: [
     "79f6015b-826d-45be-b901-5a709974db77",
     "d0b28138-7f53-4efa-b1f6-fdd24f456470",
     "e4f393e7-a429-4d86-af12-e520a5ca0ba1",
-    "f8f11802-e587-4e2f-8378-0b6b41021089",
-    "18621ffc-8c26-4e2c-afab-3df7362b3ee2",
+  ],
+});
+
+const demoExam2 = new Exam({
+  name: "Demo stuff 2",
+  scorePoints: 0,
+  sessionId,
+  questionIds: [
     "2d087c5f-ae42-4c79-b952-4bf25a37e901",
     "a05bbaf1-363b-4cbd-9d6a-42e734aa9dc6",
     "ab889e84-18be-445d-8b74-a6468d5853b7",
   ],
 });
 
-const examMap = new Map().set(demoExam.id, demoExam);
+const demoExam4 = new Exam({
+  name: "Demo stuff 2",
+  scorePoints: 0,
+  sessionId,
+  questionIds: [
+    "f8f11802-e587-4e2f-8378-0b6b41021089",
+    "18621ffc-8c26-4e2c-afab-3df7362b3ee2",
+    "2d087c5f-ae42-4c79-b952-4bf25a37e901",
+  ],
+});
+
+const examMap = new Map()
+  .set(demoExam.id, demoExam)
+  .set(demoExam2.id, demoExam2)
+  .set(demoExam3.id, demoExam3)
+  .set(demoExam4.id, demoExam4);
 // Demo stuffs
 const demoSession = new Session({
-  mode: "study",
+  mode: "exam",
   immediateFeedback: false,
-  durationSeconds: null,
+  durationSeconds: 50,
   createdAt: Date.now(),
   exams: examMap,
   submittedAt: null,
@@ -46,11 +76,14 @@ export function useNewSession(id: SessionId) {
   const [session, setSession] = useState<Session | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true); // initially true
+  const [questionShuffles, setQuestionShuffles] = useState<
+    Map<QuestionId, number[]>
+  >(new Map());
   const attemptState = useAttempts(session?.id);
 
   useEffect(() => {
     console.log(attemptState.attempts);
-  }, [attemptState.attempts])
+  }, [attemptState.attempts]);
 
   const fetchQuestions = async (ids: QuestionId[]) => {
     const loaded = await fetchQuestionsByIds(supabase, ids);
@@ -67,7 +100,26 @@ export function useNewSession(id: SessionId) {
     );
     setSession(session);
     // fetch questions
-    await fetchQuestions(questionIds);
+    const loaded = await fetchQuestions(questionIds);
+    // build questionId -> examId mapping (ExamId is just string)
+    const questionIdToExamId = new Map<QuestionId, string>();
+    session.exams.forEach((exam, eid) => {
+      exam.questionIds.forEach((qid) => questionIdToExamId.set(qid, eid));
+    });
+    // compute deterministic shuffle mapping for Choice questions
+    setQuestionShuffles(
+      new Map(
+        loaded.map((q) => {
+          if (q instanceof Choice) {
+            const examId = questionIdToExamId.get(q.id) ?? ('demo' as const);
+            const seed = `${session.id}:${examId}:${q.id}`;
+            const { mapping } = shuffleChoiceQuestion(q as Choice, seed);
+            return [q.id, mapping] as const;
+          }
+          return [q.id, []] as const;
+        }),
+      ),
+    );
     setLoading(false);
   };
 
@@ -83,6 +135,7 @@ export function useNewSession(id: SessionId) {
     setSession,
     questions,
     loading,
+    questionShuffles,
     ...attemptState,
   };
 }

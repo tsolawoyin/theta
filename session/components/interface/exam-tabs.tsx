@@ -26,7 +26,10 @@ export default function ExamTabs({
     <div
       role="tablist"
       aria-label="Exams"
-      className={cn("grid grid-cols-4 gap-1.5", className)}
+      className={cn(
+        "flex gap-1 overflow-x-auto rounded-2xl bg-muted/40 p-1",
+        className,
+      )}
     >
       {exams.map((exam) => {
         const active = exam.id === activeId;
@@ -39,16 +42,23 @@ export default function ExamTabs({
             aria-selected={active}
             onClick={() => onSelect(exam.id)}
             className={cn(
-              "flex min-h-[52px] flex-col items-center justify-center gap-px rounded-[14px] border transition-colors",
+              "flex min-h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors",
               active
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-card text-muted-foreground hover:bg-muted/60",
+                ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
             )}
           >
-            <span className="text-[13px] font-bold tracking-[0.04em]">
+            <span className="truncate tracking-[0.02em]">
               {shortLabel(exam.name)}
             </span>
-            <span className="text-[11px] font-medium tabular-nums opacity-80">
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums",
+                active
+                  ? "bg-primary/10 text-primary"
+                  : "bg-background/70 text-muted-foreground",
+              )}
+            >
               {exam.questionIds.length}
             </span>
           </button>

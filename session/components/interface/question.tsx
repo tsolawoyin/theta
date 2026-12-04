@@ -36,6 +36,8 @@ interface QuestionProps {
   sessionSubmittedAt: number | null;
   onChange: (attempt: SessionAttempt) => void;
   className?: string;
+  /** Mapping from displayed option index to canonical option index. */
+  optionOrderShown?: number[];
 }
 
 export default function Question({
@@ -49,9 +51,10 @@ export default function Question({
   sessionSubmittedAt,
   onChange,
   className,
+  optionOrderShown,
 }: QuestionProps) {
   const presentedAt = attempt?.presentedAt ?? Date.now();
-  const locked = attempt?.submittedAt != null;
+  const locked = attempt?.submittedAt != null || sessionSubmittedAt != null;
   const isExamImmediate = sessionMode === "exam" && immediateFeedback;
 
   const showFeedback =
@@ -67,6 +70,7 @@ export default function Question({
           question={question}
           attempt={attempt instanceof ChoiceAttempt ? attempt : undefined}
           locked={locked}
+          optionOrderShown={optionOrderShown}
           feedback={
             showFeedback
               ? { show: true, correctIndices: question.correctIndices }
@@ -97,7 +101,6 @@ export default function Question({
                 lastInteractedAt: now,
                 flagged: attempt?.flagged ?? false,
                 selectedOptionIds,
-                optionOrderShown: question.options.map((_, index) => index),
               }),
             );
           }}

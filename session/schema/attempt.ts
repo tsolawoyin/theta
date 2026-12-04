@@ -32,8 +32,8 @@ export interface AttemptProps {
 
 export interface ChoiceAttemptProps extends AttemptProps {
   questionType: "choice";
+  /** Canonical option indices selected by the user. */
   selectedOptionIds: number[];
-  optionOrderShown: number[];
 }
 
 export interface TrueFalseAttemptProps extends AttemptProps {
@@ -88,13 +88,12 @@ export abstract class Attempt {
 
 export class ChoiceAttempt extends Attempt {
   readonly questionType = "choice" as const;
+  /** Canonical option indices selected by the user. */
   readonly selectedOptionIds: number[];
-  readonly optionOrderShown: number[];
 
   constructor(props: ChoiceAttemptProps) {
     super(props);
     this.selectedOptionIds = props.selectedOptionIds;
-    this.optionOrderShown = props.optionOrderShown;
   }
 }
 
