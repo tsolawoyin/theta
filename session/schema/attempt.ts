@@ -1,224 +1,127 @@
 import { v4 } from "uuid";
+import { EpochMs } from "./constant";
 
-import { questionTypeFor, type QuestionType } from "@/bank/question-types";
-import type { QuestionId } from "@/bank/schema/constant";
-import type { Question } from "@/bank/schema/question";
-import type { ExamId } from "./exam";
-import type { SessionId } from "./session";
+export type AttemptQuestionType =
+  | "choice"
+  | "true_false"
+  | "short_answer"
+  | "numeric";
 
-export type AttemptId = string;
+export interface AttemptProps {
+  id?: string;
+  userId: string;
+  sessionId: string;
+  examId: string;
+  questionId: string;
+  questionVersion?: number;
+  questionType: AttemptQuestionType;
+  presentedAt: EpochMs;
+  /** null while the answer is still in progress */
+  submittedAt: EpochMs | null;
+  /** First time the user provided an answer for this question. */
+  firstAnsweredAt?: EpochMs | null;
+  /** Most recent answer interaction (select/type/change/clear). */
+  lastInteractedAt?: EpochMs | null;
+  /** User marked this question for later review. */
+  flagged?: boolean;
+}
 
-export type ChoiceOneResponse = {
-  kind: "choice-one";
-  optionIndex: number;
-};
+export interface ChoiceAttemptProps extends AttemptProps {
+  questionType: "choice";
+  selectedOptionIds: number[];
+  optionOrderShown: number[];
+}
 
-export type ChoiceAnyResponse = {
-  kind: "choice-any";
-  optionIndices: number[];
-};
+export interface TrueFalseAttemptProps extends AttemptProps {
+  questionType: "true_false";
+  value: boolean | null;
+}
 
-export type ChoiceResponse = ChoiceOneResponse | ChoiceAnyResponse;
-
-export type TrueFalseResponse = {
-  kind: "true-false";
-  value: boolean;
-};
-
-export type ShortAnswerResponse = {
-  kind: "short-answer";
+export interface ShortAnswerAttemptProps extends AttemptProps {
+  questionType: "short_answer";
   text: string;
-};
+}
 
-export type NumericResponse = {
-  kind: "numeric";
-  raw: string;
+export interface NumericAttemptProps extends AttemptProps {
+  questionType: "numeric";
+  /** Raw user input; null when unanswered. */
   value: number | null;
-};
-
-export type QuestionResponse =
-  | ChoiceResponse
-  | TrueFalseResponse
-  | ShortAnswerResponse
-  | NumericResponse;
-
-export type GradingMethod = "exact" | "tolerance" | "set-overlap" | "manual";
-
-export type FsrsState = "new" | "learning" | "review" | "relearning";
-export type FsrsRating = 1 | 2 | 3 | 4;
-
-/** IRT evidence is a snapshot; the ability estimate itself lives elsewhere. */
-export interface IrtEvidence {
-  item: {
-    a: number;
-    b: number;
-    c: number;
-  };
-  thetaBefore: number;
-  probabilityCorrect: number;
-  scoredResponse: 0 | 1;
-  thetaAfter?: number;
 }
 
-/** FSRS evidence is a review snapshot, not the canonical card state. */
-export interface FsrsEvidence {
-  rating: FsrsRating | null;
-  cardStateBefore: FsrsState;
-  cardStateAfter: FsrsState;
-  scheduledDays: number | null;
-  dueAt: Date | null;
-  reviewLogId?: string;
-}
+export abstract class Attempt {
+  readonly id: string;
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly examId: string;
+  readonly questionId: string;
+  readonly questionVersion: number;
+  readonly questionType: AttemptQuestionType;
+  readonly presentedAt: EpochMs;
+  readonly submittedAt: EpochMs | null;
+  readonly firstAnsweredAt: EpochMs | null;
+  readonly lastInteractedAt: EpochMs | null;
+  readonly flagged: boolean;
 
-export interface AttemptTiming {
-  firstViewedAt: Date | null;
-  lastViewedAt: Date | null;
-  timeSpentMs: number;
-  responseLatencyMs: number | null;
-}
-
-export interface AttemptGrading {
-  score: number | null;
-  isCorrect: boolean | null;
-  method: GradingMethod | null;
-  gradedAt: Date | null;
-}
-
-export interface Attempt {
-  id: AttemptId;
-
-  sessionId: SessionId;
-  examId: ExamId;
-  questionId: QuestionId;
-  questionType: QuestionType;
-  questionVersion?: string;
-
-  attemptNumber: number;
-  supersedes?: AttemptId | null;
-
-  response: QuestionResponse | null;
-
-  createdAt: Date;
-  startedAt: Date;
-  answeredAt: Date | null;
-  updatedAt: Date;
-
-  timing: AttemptTiming;
-  grading: AttemptGrading;
-
-  irt: IrtEvidence | null;
-  fsrs: FsrsEvidence | null;
-}
-
-interface CreateAttemptParams {
-  sessionId: SessionId;
-  examId: ExamId;
-  question: Question;
-  questionVersion?: string;
-  attemptNumber?: number;
-  startedAt?: Date;
-}
-
-export function createAttempt({
-  sessionId,
-  examId,
-  question,
-  questionVersion,
-  attemptNumber = 1,
-  startedAt = new Date(),
-}: CreateAttemptParams): Attempt {
-  return {
-    id: v4(),
-    sessionId,
-    examId,
-    questionId: question.id,
-    questionType: questionTypeFor(question),
-    questionVersion,
-    attemptNumber,
-    supersedes: null,
-    response: null,
-    createdAt: startedAt,
-    startedAt,
-    answeredAt: null,
-    updatedAt: startedAt,
-    timing: {
-      firstViewedAt: startedAt,
-      lastViewedAt: startedAt,
-      timeSpentMs: 0,
-      responseLatencyMs: null,
-    },
-    grading: {
-      score: null,
-      isCorrect: null,
-      method: null,
-      gradedAt: null,
-    },
-    irt: null,
-    fsrs: null,
-  };
-}
-
-/** Changing a response invalidates any grade or algorithm evidence on it. */
-export function withResponse(
-  attempt: Attempt,
-  response: QuestionResponse,
-  at = new Date(),
-): Attempt {
-  return {
-    ...attempt,
-    response,
-    answeredAt: attempt.answeredAt ?? at,
-    updatedAt: at,
-    timing: {
-      ...attempt.timing,
-      lastViewedAt: at,
-      responseLatencyMs:
-        attempt.timing.firstViewedAt === null
-          ? null
-          : at.getTime() - attempt.timing.firstViewedAt.getTime(),
-    },
-    grading: {
-      score: null,
-      isCorrect: null,
-      method: null,
-      gradedAt: null,
-    },
-    irt: null,
-    fsrs: null,
-  };
-}
-
-export function isAnswered(attempt: Attempt): boolean {
-  return attempt.response !== null;
-}
-
-export function latestAttemptForQuestion(
-  attempts: ReadonlyMap<AttemptId, Attempt>,
-  questionId: QuestionId,
-): Attempt | null {
-  let latest: Attempt | null = null;
-
-  for (const attempt of attempts.values()) {
-    if (attempt.questionId !== questionId) continue;
-    if (
-      latest === null ||
-      attempt.attemptNumber > latest.attemptNumber ||
-      (attempt.attemptNumber === latest.attemptNumber &&
-        attempt.updatedAt.getTime() > latest.updatedAt.getTime())
-    ) {
-      latest = attempt;
-    }
+  protected constructor(props: AttemptProps) {
+    this.id = props.id ?? v4();
+    this.userId = props.userId;
+    this.sessionId = props.sessionId;
+    this.examId = props.examId;
+    this.questionId = props.questionId;
+    this.questionVersion = props.questionVersion ?? 1;
+    this.questionType = props.questionType;
+    this.presentedAt = props.presentedAt;
+    this.submittedAt = props.submittedAt;
+    this.firstAnsweredAt = props.firstAnsweredAt ?? null;
+    this.lastInteractedAt = props.lastInteractedAt ?? null;
+    this.flagged = props.flagged ?? false;
   }
-
-  return latest;
 }
 
-export function answeredQuestionIds(
-  attempts: ReadonlyMap<AttemptId, Attempt>,
-): Set<QuestionId> {
-  const answered = new Set<QuestionId>();
-  for (const attempt of attempts.values()) {
-    if (isAnswered(attempt)) answered.add(attempt.questionId);
+export class ChoiceAttempt extends Attempt {
+  readonly questionType = "choice" as const;
+  readonly selectedOptionIds: number[];
+  readonly optionOrderShown: number[];
+
+  constructor(props: ChoiceAttemptProps) {
+    super(props);
+    this.selectedOptionIds = props.selectedOptionIds;
+    this.optionOrderShown = props.optionOrderShown;
   }
-  return answered;
 }
+
+export class TrueFalseAttempt extends Attempt {
+  readonly questionType = "true_false" as const;
+  readonly value: boolean | null;
+
+  constructor(props: TrueFalseAttemptProps) {
+    super(props);
+    this.value = props.value;
+  }
+}
+
+export class ShortAnswerAttempt extends Attempt {
+  readonly questionType = "short_answer" as const;
+  readonly text: string;
+
+  constructor(props: ShortAnswerAttemptProps) {
+    super(props);
+    this.text = props.text;
+  }
+}
+
+export class NumericAttempt extends Attempt {
+  readonly questionType = "numeric" as const;
+  readonly value: number | null;
+
+  constructor(props: NumericAttemptProps) {
+    super(props);
+    this.value = props.value;
+  }
+}
+
+export type SessionAttempt =
+  | ChoiceAttempt
+  | TrueFalseAttempt
+  | ShortAnswerAttempt
+  | NumericAttempt;

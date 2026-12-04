@@ -1,0 +1,1 @@
+A session interface that collects evidence from user

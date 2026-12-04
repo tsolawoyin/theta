@@ -1,60 +1,44 @@
 "use client";
 
-import FieldLabel from "@/components/design/field-label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Choice } from "@/bank/schema/question";
 import MathContent from "@/editor/render-math";
 import { cn } from "@/lib/utils";
-import type { ChoiceResponse } from "@/session/schema/attempt";
+import type { ChoiceAttempt } from "@/session/schema/attempt";
 
 const OPTION_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-const optionClass =
-  "flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/60 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/30";
-const activeOptionClass = "border-primary bg-primary/10";
-
-function badgeClass(active: boolean): string {
-  return cn(
-    "flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold transition-colors",
-    active
-      ? "bg-primary text-primary-foreground"
-      : "bg-muted text-muted-foreground",
-  );
-}
-
 export default function ChoiceQuestion({
   question,
-  value,
+  attempt,
   onChange,
 }: {
   question: Choice;
-  value: ChoiceResponse | null;
-  onChange: (response: ChoiceResponse) => void;
+  attempt?: ChoiceAttempt;
+  onChange: (selectedOptionIds: number[]) => void;
 }) {
   const isSingle = question.selectionMode === "one";
-  const picked = value?.kind === "choice-one" ? value.optionIndex : null;
-  const selected =
-    value?.kind === "choice-any" ? new Set(value.optionIndices) : new Set<number>();
+  const picked =
+    isSingle && attempt?.selectedOptionIds.length
+      ? attempt.selectedOptionIds[0]
+      : null;
+  const selected = new Set(isSingle ? [] : attempt?.selectedOptionIds ?? []);
 
   if (question.options.length === 0) {
-    return <p className="text-[14px] text-muted-foreground">No options available.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">No options available.</p>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <FieldLabel hint={isSingle ? "Select one" : "Select all that apply"}>
-        Options
-      </FieldLabel>
-
+    <div className="mt-5 flex flex-col gap-2.5">
       {isSingle ? (
         <RadioGroup
           aria-label="Answer options"
           value={picked === null ? "" : String(picked)}
-          onValueChange={(next) =>
-            onChange({ kind: "choice-one", optionIndex: Number(next) })
-          }
-          className="gap-2"
+          onValueChange={(next) => onChange([Number(next)])}
+          className="gap-2.5"
         >
           {question.options.map((option, index) => {
             const id = `${question.id}-option-${index}`;
@@ -64,10 +48,27 @@ export default function ChoiceQuestion({
               <label
                 key={id}
                 htmlFor={id}
-                className={cn(optionClass, active && activeOptionClass)}
+                className={cn(
+                  "flex min-h-15 cursor-pointer items-center gap-3.5 rounded-[18px] border bg-card text-left text-lg transition-colors",
+                  active
+                    ? "border-primary bg-primary/10"
+                    : "border-border hover:bg-muted/40",
+                )}
               >
-                <RadioGroupItem id={id} value={String(index)} className="sr-only" />
-                <span className={badgeClass(active)} aria-hidden="true">
+                <RadioGroupItem
+                  id={id}
+                  value={String(index)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-7.5 shrink-0 items-center justify-center rounded-full text-sm",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
                   {label}
                 </span>
                 <MathContent html={option} className="min-w-0 flex-1" />
@@ -77,7 +78,11 @@ export default function ChoiceQuestion({
           })}
         </RadioGroup>
       ) : (
-        <div role="group" aria-label="Answer options" className="flex flex-col gap-2">
+        <div
+          role="group"
+          aria-label="Answer options"
+          className="flex flex-col gap-2.5"
+        >
           {question.options.map((option, index) => {
             const id = `${question.id}-option-${index}`;
             const active = selected.has(index);
@@ -86,7 +91,12 @@ export default function ChoiceQuestion({
               <label
                 key={id}
                 htmlFor={id}
-                className={cn(optionClass, active && activeOptionClass)}
+                className={cn(
+                  "flex min-h-15 cursor-pointer items-center gap-3.5 rounded-[18px] border bg-card text-left text-lg transition-colors",
+                  active
+                    ? "border-primary bg-primary/10"
+                    : "border-border hover:bg-muted/40",
+                )}
               >
                 <Checkbox
                   id={id}
@@ -95,11 +105,19 @@ export default function ChoiceQuestion({
                     const next = new Set(selected);
                     if (checked) next.add(index);
                     else next.delete(index);
-                    onChange({ kind: "choice-any", optionIndices: [...next] });
+                    onChange([...next].sort((a, b) => a - b));
                   }}
                   className="sr-only"
                 />
-                <span className={badgeClass(active)} aria-hidden="true">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-7.5 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
                   {label}
                 </span>
                 <MathContent html={option} className="min-w-0 flex-1" />

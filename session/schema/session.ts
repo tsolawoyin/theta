@@ -1,70 +1,85 @@
 import { v4 } from "uuid";
+import { EpochMs } from "./constant";
 import Exam, { ExamId } from "./exam";
 
 export type SessionId = string;
 
-export interface ISession {
+export type SessionMode = "practice" | "exam";
+
+export interface SessionInit {
   id?: SessionId;
-  duration: number | null; // the duration might be null in some cases
-  immediateFeedback: boolean; // true for yes, false for no
-  createdAt?: Date; // session starts exactly when created...
-  endedAt: Date | null; // when exam was submitted. by server or something
-  exams: Map<ExamId, Exam>; // Already settled.
-  ceId?: string; // current exam id.... the state should hold that too
+  exams: Map<ExamId, Exam>;
+  currentExamId?: ExamId;
+
+  mode: SessionMode;
+  immediateFeedback: boolean;
+
+  /** null = untimed session */
+  durationSeconds: number | null;
+
+  /** defaults to now */
+  createdAt?: EpochMs;
+
+  /** null until submitted */
+  submittedAt: EpochMs | null;
 }
+
 
 export type NavigationResult =
   | { moved: true; session: Session }
   | { moved: false; wall: "start" | "end"; session: Session };
-// Session cannot hold questions.
-// It is unreasonable
-// I did that in the past of the way of lock in questions inside session shey you get....
+
 
 export default class Session {
-  id: SessionId;
-  // This alone can tell us a lot of stuff.... if duration is null kind of condition shey you get
-  duration: number | null; // the duration might be null in some cases
-  immediateFeedback: boolean; // true for yes, false for no
-  createdAt?: Date; // session starts exactly when created...
-  endedAt: Date | null; // when exam was submitted. by server or something
-  exams: Map<ExamId, Exam>; // Already settled.
-  ceId: string; // current exam id.... the state should hold that too
+  readonly id: SessionId;
+  readonly exams: ReadonlyMap<ExamId, Exam>;
+  readonly currentExamId: ExamId;
 
-  constructor(props: ISession) {
+  readonly mode: SessionMode;
+  readonly immediateFeedback: boolean;
+
+  /** null = untimed session */
+  readonly durationSeconds: number | null;
+  readonly createdAt: EpochMs;
+  /** null until submitted */
+  readonly submittedAt: EpochMs | null;
+
+  constructor(props: SessionInit) {
     this.id = props.id || v4();
-    this.duration = props.duration;
-    this.immediateFeedback = props.immediateFeedback;
-    this.createdAt = props.createdAt || new Date();
-    this.endedAt = props.endedAt || null;
     this.exams = props.exams;
-    this.ceId = props.ceId || getFirstExamId(props.exams);
+    this.currentExamId = props.currentExamId || getFirstExamId(props.exams);
+    this.mode = props.mode;
+    this.immediateFeedback = props.immediateFeedback;
+    this.durationSeconds = props.durationSeconds;
+    this.createdAt = props.createdAt ?? Date.now();
+    this.submittedAt = props.submittedAt;
   }
 
-  patch(update: Partial<ISession>) {
+  patch(update: Partial<SessionInit>) {
     return new Session({ ...this, ...update });
   }
 
   navigate(direction: "prev" | "next"): NavigationResult {
-    const exam = this.exams.get(this.ceId);
+    const exam = this.exams.get(this.currentExamId);
     const examList = [...this.exams.values()];
-    const examPos = examList.findIndex((e) => e.id === this.ceId);
-    const questionPos = exam ? exam.questions.indexOf(exam.cqId) : -1;
+    const examPos = examList.findIndex((e) => e.id === this.currentExamId);
+    const questionPos = exam ? exam.questionIds.indexOf(exam.currentQuestionId) : -1;
 
     if (direction === "next") {
-      if (exam && questionPos >= 0 && questionPos < exam.questions.length - 1) {
+      if (exam && questionPos >= 0 && questionPos < exam.questionIds.length - 1) {
         return {
           moved: true,
           session: this.withCurrentExam(
-            exam.withCurrentQuestion(exam.questions[questionPos + 1]),
+            exam.withCurrentQuestion(exam.questionIds[questionPos + 1]),
           ),
         };
       }
       const nextExam = examList[examPos + 1];
-      if (nextExam && nextExam.questions.length > 0) {
+      if (nextExam && nextExam.questionIds.length > 0) {
         return {
           moved: true,
           session: this.withCurrentExam(
-            nextExam.withCurrentQuestion(nextExam.questions[0]),
+            nextExam.withCurrentQuestion(nextExam.questionIds[0]),
           ),
         };
       }
@@ -75,17 +90,17 @@ export default class Session {
       return {
         moved: true,
         session: this.withCurrentExam(
-          exam.withCurrentQuestion(exam.questions[questionPos - 1]),
+          exam.withCurrentQuestion(exam.questionIds[questionPos - 1]),
         ),
       };
     }
     const prevExam = examList[examPos - 1];
-    if (prevExam && prevExam.questions.length > 0) {
+    if (prevExam && prevExam.questionIds.length > 0) {
       return {
         moved: true,
         session: this.withCurrentExam(
           prevExam.withCurrentQuestion(
-            prevExam.questions[prevExam.questions.length - 1],
+            prevExam.questionIds[prevExam.questionIds.length - 1],
           ),
         ),
       };
@@ -106,8 +121,8 @@ export default class Session {
    * Out-of-range indexes leave the session untouched.
    */
   jumpTo(index: number): Session {
-    const exam = this.exams.get(this.ceId);
-    const questionId = exam?.questions[index];
+    const exam = this.exams.get(this.currentExamId);
+    const questionId = exam?.questionIds[index];
     if (!exam || questionId === undefined) return this;
     return this.withCurrentExam(exam.withCurrentQuestion(questionId));
   }
@@ -118,7 +133,7 @@ export default class Session {
    */
   goToExam(examId: ExamId): Session {
     const exam = this.exams.get(examId);
-    if (!exam || examId === this.ceId) return this;
+    if (!exam || examId === this.currentExamId) return this;
     return this.withCurrentExam(exam);
   }
 
@@ -129,11 +144,11 @@ export default class Session {
     return new Session({
       ...this,
       exams,
-      ceId: exam.id,
+      currentExamId: exam.id,
     });
   }
 }
 
-function getFirstExamId(exams: Map<ExamId, Exam>) {
+function getFirstExamId(exams: ReadonlyMap<ExamId, Exam>) {
   return [...exams.values()][0].id;
 }

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CBT mock: calculator</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+button{font-family:inherit}
+svg{display:block}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: #0D1210; color: #EAF0EB; font-family: 'Figtree', system-ui, sans-serif; display: flex; flex-direction: column; padding: 12px 20px 20px 20px; overflow: hidden; position: relative">
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="color: #4ADE80; display: flex">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 3h6"></path></svg>
+</span>
+<span style="display: flex; flex-direction: column">
+<span role="timer" aria-label="1 hour 2 minutes 36 seconds left" style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; line-height: 1">01:02:36</span>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 1px; color: #93A399; margin-top: 2px">TIME LEFT</span>
+</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px"><button aria-label="Open calculator" style="width: 44px; height: 44px; border-radius: 999px; background: none; border: none; color: #4ADE80; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"></path></svg></button><button style="min-height: 44px; padding: 0 18px; border-radius: 14px; background: none; border: 1.5px solid #FF8467; color: #FF8467; font-size: 14px; font-weight: 700; cursor: pointer">Submit</button></div>
+</div>
+
+<div role="img" aria-label="48 percent of time used" style="margin-top: 10px; height: 4px; border-radius: 999px; background: #222C26; position: relative">
+<span style="position: absolute; left: 0; top: 0; height: 4px; width: 48%; border-radius: 999px; background: #93A399"></span>
+</div>
+
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px" role="tablist" aria-label="Subjects">
+<button role="tab" aria-selected="false" style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #93A399; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.6px">ENG</span>
+<span style="font-size: 11px">52/60</span>
+</button>
+<button role="tab" aria-selected="false" style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #93A399; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.6px">BIO</span>
+<span style="font-size: 11px">38/40</span>
+</button>
+<button role="tab" aria-selected="true" style="min-height: 52px; border-radius: 14px; background: #0E2A19; border: 1.5px solid #4ADE80; color: #4ADE80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.6px">CHE</span>
+<span style="font-size: 11px">15/40</span>
+</button>
+<button role="tab" aria-selected="false" style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #93A399; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.6px">PHY</span>
+<span style="font-size: 11px">0/40</span>
+</button>
+</div>
+
+<div style="margin-top: 20px; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 14px; font-weight: 700; color: #93A399">Chemistry · Question 17 of 40</span>
+<button aria-label="Flag this question" aria-pressed="false" style="width: 44px; height: 44px; margin-right: -10px; border-radius: 999px; background: none; border: none; color: #93A399; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg>
+</button>
+</div>
+
+<h1 style="margin: 6px 0 0 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.3px">How many electrons are in the outermost shell of a chlorine atom?</h1>
+
+<div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px">
+<button style="display: flex; align-items: center; gap: 14px; text-align: left; min-height: 60px; padding: 0 16px; border-radius: 18px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 18px; font-weight: 600; cursor: pointer">
+<span style="width: 30px; height: 30px; border-radius: 999px; background: #1D2621; color: #93A399; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">A</span>
+5
+</button>
+<button style="display: flex; align-items: center; gap: 14px; text-align: left; min-height: 60px; padding: 0 16px; border-radius: 18px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 18px; font-weight: 600; cursor: pointer">
+<span style="width: 30px; height: 30px; border-radius: 999px; background: #1D2621; color: #93A399; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">B</span>
+6
+</button>
+<button aria-pressed="true" style="display: flex; align-items: center; gap: 14px; text-align: left; min-height: 60px; padding: 0 16px; border-radius: 18px; background: #0E2A19; border: 1.5px solid #4ADE80; color: #EAF0EB; font-size: 18px; font-weight: 600; cursor: pointer">
+<span style="width: 30px; height: 30px; border-radius: 999px; background: #15803D; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">C</span>
+7
+</button>
+<button style="display: flex; align-items: center; gap: 14px; text-align: left; min-height: 60px; padding: 0 16px; border-radius: 18px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 18px; font-weight: 600; cursor: pointer">
+<span style="width: 30px; height: 30px; border-radius: 999px; background: #1D2621; color: #93A399; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">D</span>
+8
+</button>
+</div>
+
+<div style="margin-top: auto; display: flex; align-items: center; gap: 10px">
+<button aria-label="Previous question" style="width: 56px; min-height: 56px; border-radius: 18px; background: none; border: 1px solid #26322B; color: #EAF0EB; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+</button>
+<button style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 18px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 15px; font-weight: 700; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+17 / 40
+</button>
+<button style="width: 108px; min-height: 56px; border-radius: 18px; border: none; background: #15803D; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer">
+Next
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</button>
+</div>
+<div style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0,0,0,0.55)"></div><div role="dialog" aria-label="Calculator" style="position: absolute; left: 0; right: 0; bottom: 0; background: #0D1210; border-top: 1px solid #26322B; border-radius: 28px 28px 0 0; padding: 10px 16px 18px 16px; display: flex; flex-direction: column"><span style="align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #26322B"></span><div style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -0.3px">Calculator</span><button aria-label="Close calculator" style="width: 44px; height: 44px; margin-right: -8px; border-radius: 999px; background: none; border: none; color: #93A399; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div><div style="margin-top: 2px; background: #151C18; border: 1px solid #26322B; border-radius: 18px; padding: 12px 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-height: 92px; justify-content: flex-end"><span style="font-size: 15px; color: #93A399; letter-spacing: 0.5px">12.5 × 4.2 ÷ 3</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 700; letter-spacing: -1px; line-height: 1.1">17.5</span></div><div style="margin-top: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><button aria-label="square root" style="min-height: 46px; border-radius: 14px; background: #1A221D; border: 1px solid #26322B; color: #93A399; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">√</button><button aria-label="square" style="min-height: 46px; border-radius: 14px; background: #1A221D; border: 1px solid #26322B; color: #93A399; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">x²</button><button style="min-height: 46px; border-radius: 14px; background: #1A221D; border: 1px solid #26322B; color: #93A399; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">(</button><button style="min-height: 46px; border-radius: 14px; background: #1A221D; border: 1px solid #26322B; color: #93A399; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">)</button><button aria-label="clear" style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #FF8467; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer">C</button><button aria-label="delete" style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">⌫</button><button style="min-height: 52px; border-radius: 14px; background: #0E2A19; border: 1px solid #1B5E34; color: #4ADE80; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">%</button><button aria-label="divide" style="min-height: 52px; border-radius: 14px; background: #0E2A19; border: 1px solid #1B5E34; color: #4ADE80; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">÷</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">7</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">8</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">9</button><button aria-label="multiply" style="min-height: 52px; border-radius: 14px; background: #0E2A19; border: 1px solid #1B5E34; color: #4ADE80; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">×</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">4</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">5</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">6</button><button aria-label="minus" style="min-height: 52px; border-radius: 14px; background: #0E2A19; border: 1px solid #1B5E34; color: #4ADE80; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">−</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">1</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">2</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">3</button><button aria-label="plus" style="min-height: 52px; border-radius: 14px; background: #0E2A19; border: 1px solid #1B5E34; color: #4ADE80; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">+</button><button aria-label="plus or minus" style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">±</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">0</button><button style="min-height: 52px; border-radius: 14px; background: #151C18; border: 1px solid #26322B; color: #EAF0EB; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer">.</button><button aria-label="equals" style="min-height: 52px; border-radius: 14px; background: #15803D; border: none; color: #FFFFFF; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer">=</button></div><span style="margin-top: 10px; text-align: center; font-size: 12px; color: #93A399">Your answer is not changed. Close to go back to the question.</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

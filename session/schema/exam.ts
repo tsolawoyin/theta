@@ -1,42 +1,39 @@
 import { SessionId } from "./session";
-import { Question } from "@/bank/schema/question";
 // Here the only node we need are Questions.... not folders. Thanks
 import { NodeId as QuestionId } from "@/bank/schema/node";
 import { v4 } from "uuid";
 
 export type ExamId = string;
-type ExamScore = number;
 
-interface ExamProps {
+export interface ExamInit {
   id?: ExamId;
   sessionId: SessionId;
   name: string;
-  questions: QuestionId[];
-  cqId?: QuestionId;
-  score: ExamScore;
+  questionIds: readonly QuestionId[];
+  currentQuestionId?: QuestionId;
+  scorePoints: number;
 }
 
 export default class Exam {
-  id: ExamId; // id of each exam
-  sessionId: SessionId; // id of session
-  name: string; // a friendly name
-  questions: QuestionId[]; // question ids.... we fetch questions based on this later
-  cqId: QuestionId; // id of the current question
-  score: ExamScore; // exam score
-  // now everything is making sense already
+  readonly id: ExamId;
+  readonly sessionId: SessionId;
+  readonly name: string;
+  readonly questionIds: readonly QuestionId[];
+  readonly currentQuestionId: QuestionId;
+  readonly scorePoints: number;
 
-  constructor(props: ExamProps) {
+  constructor(props: ExamInit) {
     this.id = props.id || v4();
-    this.name = props.name;
     this.sessionId = props.sessionId;
-    this.cqId = props.cqId || props.questions[0];
-    this.questions = props.questions;
-    this.score = props.score;
+    this.name = props.name;
+    this.questionIds = props.questionIds;
+    this.currentQuestionId = props.currentQuestionId || props.questionIds[0];
+    this.scorePoints = props.scorePoints;
   }
 
   /** A copy of this exam pointing at a different current question. */
-  withCurrentQuestion(cqId: QuestionId): Exam {
-    return new Exam({ ...this, cqId });
+  withCurrentQuestion(currentQuestionId: QuestionId): Exam {
+    return new Exam({ ...this, currentQuestionId });
   }
 }
 

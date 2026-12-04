@@ -1,9 +1,12 @@
 "use client";
 
-import { Clock } from "lucide-react";
+import { Calculator, Clock } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatDuration, useSessionTimer } from "@/session/hooks/use-session-timer";
+import {
+  formatDuration,
+  useSessionTimer,
+} from "@/session/hooks/use-session-timer";
 import type Session from "@/session/schema/session";
 
 export default function SessionHeader({
@@ -19,39 +22,33 @@ export default function SessionHeader({
     <header className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Clock className="size-5 text-primary" aria-hidden="true" />
+          {/* <Clock className="size-5.5 text-primary" aria-hidden="true" /> */}
           <div className="flex flex-col">
-            <span className="font-mono text-[24px] font-semibold leading-none tracking-tight tabular-nums">
+            <span className="font-mono text-[28px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
               {formatDuration(remainingSeconds)}
-            </span>
-            <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Time left
             </span>
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onSubmit}
-          className="h-10 rounded-xl border-destructive/50 px-4 text-[13px] font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          Submit
-        </Button>
-      </div>
-
-      <div
-        role="progressbar"
-        aria-label="Time used"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(usedFraction * 100)}
-        className="h-1 w-full overflow-hidden rounded-full bg-muted"
-      >
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-500"
-          style={{ width: `${usedFraction * 100}%` }}
-        />
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Open calculator"
+            className="size-11 rounded-full text-primary hover:bg-primary/10 hover:text-primary"
+          >
+            <Calculator className="size-5.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onSubmit}
+            className="h-11 rounded-[14px] border-destructive/60 px-4.5 text-sm font-bold text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            Submit
+          </Button>
+        </div>
       </div>
     </header>
   );

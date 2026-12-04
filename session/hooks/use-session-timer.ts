@@ -18,19 +18,22 @@ export function useSessionTimer(session: Session | null): SessionTimer {
     return () => window.clearInterval(interval);
   }, []);
 
-  if (!session || !session.duration || !session.createdAt || now === null) {
+  if (!session || !session.durationSeconds || now === null) {
     return { remainingSeconds: null, usedFraction: 0 };
   }
 
-  const endedAt = session.endedAt?.getTime() ?? now;
+  const submittedAt = session.submittedAt ?? now;
   const elapsedSeconds = Math.max(
     0,
-    (endedAt - session.createdAt.getTime()) / 1000,
+    (submittedAt - session.createdAt) / 1000,
   );
-  const remainingSeconds = Math.max(0, session.duration - elapsedSeconds);
+  const remainingSeconds = Math.max(
+    0,
+    session.durationSeconds - elapsedSeconds,
+  );
   const usedFraction = Math.min(
     1,
-    Math.max(0, elapsedSeconds / session.duration),
+    Math.max(0, elapsedSeconds / session.durationSeconds),
   );
 
   return { remainingSeconds, usedFraction };

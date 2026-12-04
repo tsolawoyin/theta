@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CBT mock: question palette</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+button{font-family:inherit}
+svg{display:block}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: #070A08; color: #EAF0EB; font-family: 'Figtree', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+<div style="padding: 12px 20px 0 20px; opacity: 0.4; display: flex; align-items: center; gap: 10px">
+<span style="color: #C8F25C; display: flex">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 3h6"></path></svg>
+</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; line-height: 1">01:02:36</span>
+</div>
+
+<div role="dialog" aria-label="Question palette" style="position: absolute; left: 0; right: 0; bottom: 0; top: 96px; background: #0D1210; border-top: 1px solid #26322B; border-radius: 28px 28px 0 0; padding: 10px 20px 20px 20px; display: flex; flex-direction: column">
+
+<span style="align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #26322B"></span>
+
+<div style="margin-top: 14px; display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Chemistry</span>
+<span style="font-size: 13px; color: #93A399">15 answered · 2 flagged · 25 left</span>
+</div>
+
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px" role="tablist" aria-label="Subjects">
+<button role="tab" aria-selected="false" style="min-height: 44px; border-radius: 12px; background: #151C18; border: 1px solid #26322B; color: #93A399; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; cursor: pointer">ENG</button>
+<button role="tab" aria-selected="false" style="min-height: 44px; border-radius: 12px; background: #151C18; border: 1px solid #26322B; color: #93A399; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; cursor: pointer">BIO</button>
+<button role="tab" aria-selected="true" style="min-height: 44px; border-radius: 12px; background: #1A2512; border: 1.5px solid #C8F25C; color: #C8F25C; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; cursor: pointer">CHE</button>
+<button role="tab" aria-selected="false" style="min-height: 44px; border-radius: 12px; background: #151C18; border: 1px solid #26322B; color: #93A399; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; cursor: pointer">PHY</button>
+</div>
+
+<div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #93A399">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 5px; background: #C8F25C"></span>Answered</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 5px; border: 1.5px solid #4A5A50"></span>Not answered</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="color: #FF8467; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg></span>Flagged</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 5px; background: #C8F25C; box-shadow: 0 0 0 2px #0D1210, 0 0 0 4px #EAF0EB"></span>You are here</span>
+</div>
+
+<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{cells}}" as="cell" hint-placeholder-count="40">
+<div style="position: relative">
+<sc-if value="{{cell.isCurrent}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Question {{cell.n}}, current, answered" aria-current="true" style="width: 100%; min-height: 48px; border-radius: 14px; background: #C8F25C; border: none; color: #0D1210; font-size: 16px; font-weight: 700; box-shadow: 0 0 0 2px #0D1210, 0 0 0 4px #EAF0EB; cursor: pointer">{{cell.n}}</button>
+</sc-if>
+<sc-if value="{{cell.isAns}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Question {{cell.n}}, answered" style="width: 100%; min-height: 48px; border-radius: 14px; background: #C8F25C; border: none; color: #0D1210; font-size: 16px; font-weight: 700; cursor: pointer">{{cell.n}}</button>
+</sc-if>
+<sc-if value="{{cell.isAnsFlag}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Question {{cell.n}}, answered and flagged" style="width: 100%; min-height: 48px; border-radius: 14px; background: #C8F25C; border: none; color: #0D1210; font-size: 16px; font-weight: 700; cursor: pointer">{{cell.n}}</button>
+</sc-if>
+<sc-if value="{{cell.isOpen}}" hint-placeholder-val="{{ true }}">
+<button aria-label="Question {{cell.n}}, not answered" style="width: 100%; min-height: 48px; border-radius: 14px; background: none; border: 1.5px solid #4A5A50; color: #EAF0EB; font-size: 16px; font-weight: 600; cursor: pointer">{{cell.n}}</button>
+</sc-if>
+<sc-if value="{{cell.isOpenFlag}}" hint-placeholder-val="{{ false }}">
+<button aria-label="Question {{cell.n}}, not answered, flagged" style="width: 100%; min-height: 48px; border-radius: 14px; background: none; border: 1.5px solid #4A5A50; color: #EAF0EB; font-size: 16px; font-weight: 600; cursor: pointer">{{cell.n}}</button>
+</sc-if>
+<sc-if value="{{cell.hasFlag}}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="position: absolute; top: -5px; right: -3px; width: 20px; height: 20px; border-radius: 999px; background: #0D1210; border: 1.5px solid #FF8467; color: #FF8467; display: flex; align-items: center; justify-content: center">
+<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg>
+</span>
+</sc-if>
+</div>
+</sc-for>
+</div>
+
+<button style="margin-top: auto; min-height: 56px; border-radius: 18px; border: none; background: #C8F25C; color: #0D1210; font-size: 16px; font-weight: 700; cursor: pointer">Back to question 17</button>
+
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const answered = new Set([1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17]);
+const flagged = new Set([9, 14]);
+const cells = [];
+for (let n = 1; n <= 40; n++) {
+const a = answered.has(n);
+const f = flagged.has(n);
+const c = n === 17;
+cells.push({
+n: n,
+isCurrent: c,
+isAns: !c && a && !f,
+isAnsFlag: !c && a && f,
+isOpen: !c && !a && !f,
+isOpenFlag: !c && !a && f,
+hasFlag: f
+});
+}
+return { cells: cells };
+}
+}
+</script>
+</body>
+</html>

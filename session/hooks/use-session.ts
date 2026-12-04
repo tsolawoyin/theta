@@ -4,43 +4,53 @@ import { Question } from "@/bank/schema/question";
 import { QuestionId } from "@/bank/schema/constant";
 import { fetchQuestionsByIds } from "@/bank/repository/question-repository";
 import { useSupabase } from "@/app/provider/app-provider";
-import { useAttempts } from "./use-attempts";
 import Exam from "../schema/exam";
 import { v4 } from "uuid";
+import { useAttempts } from "./use-attempts";
 
 // exactly.... we can create it like"
 const sessionId = v4();
 
 const demoExam = new Exam({
   name: "Demo stuff",
-  score: 0, // EVERYTHING starts from zero
+  scorePoints: 0,
   sessionId,
-  questions: [
+  questionIds: [
     "04091d65-4d91-4377-9ce7-bafc95acf8f4",
     "419d4b2b-9886-4fe0-aa2b-2c84160c91f2",
     "79f6015b-826d-45be-b901-5a709974db77",
     "d0b28138-7f53-4efa-b1f6-fdd24f456470",
     "e4f393e7-a429-4d86-af12-e520a5ca0ba1",
     "f8f11802-e587-4e2f-8378-0b6b41021089",
+    "18621ffc-8c26-4e2c-afab-3df7362b3ee2",
+    "2d087c5f-ae42-4c79-b952-4bf25a37e901",
+    "a05bbaf1-363b-4cbd-9d6a-42e734aa9dc6",
+    "ab889e84-18be-445d-8b74-a6468d5853b7",
   ],
 });
 
 const examMap = new Map().set(demoExam.id, demoExam);
 // Demo stuffs
 const demoSession = new Session({
-  duration: 4000,
+  mode: "exam",
   immediateFeedback: false,
-  createdAt: new Date(),
+  durationSeconds: 4000,
+  createdAt: Date.now(),
   exams: examMap,
-  endedAt: null,
+  submittedAt: null,
 });
 
 export function useNewSession(id: SessionId) {
   const supabase = useSupabase();
-  const attempts = useAttempts(id);
+
   const [session, setSession] = useState<Session | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true); // initially true
+  const attemptState = useAttempts(session?.id);
+
+  useEffect(() => {
+    console.log(attemptState.attempts);
+  }, [attemptState.attempts])
 
   const fetchQuestions = async (ids: QuestionId[]) => {
     const loaded = await fetchQuestionsByIds(supabase, ids);
@@ -53,7 +63,7 @@ export function useNewSession(id: SessionId) {
     const session = demoSession;
     // fetch exams
     const questionIds = [...session.exams.values()].flatMap(
-      (exam) => exam.questions,
+      (exam) => exam.questionIds,
     );
     setSession(session);
     // fetch questions
@@ -73,6 +83,6 @@ export function useNewSession(id: SessionId) {
     setSession,
     questions,
     loading,
-    ...attempts,
+    ...attemptState,
   };
 }

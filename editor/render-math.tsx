@@ -29,10 +29,7 @@ function RenderContent({
   return (
     <div
       ref={containerRef}
-      className={cn(
-        "min-w-0 flex-1 overflow-x-auto [overflow-wrap:anywhere]",
-        className,
-      )}
+      className={cn("min-w-0 max-w-full wrap-anywhere", className)}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
