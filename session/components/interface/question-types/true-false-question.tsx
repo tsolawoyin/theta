@@ -58,7 +58,7 @@ export default function TrueFalseQuestion({
             key={id}
             htmlFor={id}
             className={cn(
-              "flex min-h-[60px] items-center gap-3 rounded-[18px] border bg-card px-3.5 text-lg font-semibold transition-colors",
+              "flex min-h-15 items-center gap-3 rounded-[18px] border bg-card px-3.5 text-lg font-semibold transition-colors",
               !showFeedback && "cursor-pointer",
               showFeedback && "cursor-default",
               !showFeedback && active && "border-primary bg-primary/10",

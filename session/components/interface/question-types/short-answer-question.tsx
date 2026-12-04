@@ -34,7 +34,7 @@ export default function ShortAnswerQuestion({
         placeholder="Type your answer"
         aria-label={`Your answer for ${question.id}`}
         className={cn(
-          "min-h-[60px] rounded-[18px] border-border bg-card px-4 text-lg font-medium",
+          "min-h-15 rounded-[18px] border-border bg-card px-4 text-lg font-medium",
           showFeedback &&
             feedback?.correct &&
             "border-success/50 bg-success/5 focus-visible:ring-success/30",
