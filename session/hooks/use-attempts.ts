@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { QuestionId } from "@/bank/schema/constant";
-import type { SessionAttempt } from "../schema/attempt";
+import {
+  ChoiceAttempt,
+  NumericAttempt,
+  ShortAnswerAttempt,
+  TrueFalseAttempt,
+  type SessionAttempt,
+} from "../schema/attempt";
 import type { ExamId } from "../schema/exam";
 import type { SessionId } from "../schema/session";
 
@@ -13,6 +19,55 @@ export function makeAttemptKey(
   questionId: QuestionId,
 ): AttemptKey {
   return `${examId}:${questionId}`;
+}
+
+export function withSubmittedAt(attempt: SessionAttempt, submittedAt: number): SessionAttempt {
+  const common = {
+    id: attempt.id,
+    userId: attempt.userId,
+    sessionId: attempt.sessionId,
+    examId: attempt.examId,
+    questionId: attempt.questionId,
+    questionVersion: attempt.questionVersion,
+    sessionMode: attempt.sessionMode,
+    immediateFeedback: attempt.immediateFeedback,
+    presentedAt: attempt.presentedAt,
+    submittedAt,
+    firstAnsweredAt: attempt.firstAnsweredAt,
+    lastInteractedAt: attempt.lastInteractedAt,
+    flagged: attempt.flagged,
+  };
+
+  if (attempt instanceof ChoiceAttempt) {
+    return new ChoiceAttempt({
+      ...common,
+      questionType: "choice",
+      selectedOptionIds: attempt.selectedOptionIds,
+      optionOrderShown: attempt.optionOrderShown,
+    });
+  }
+
+  if (attempt instanceof TrueFalseAttempt) {
+    return new TrueFalseAttempt({
+      ...common,
+      questionType: "true_false",
+      value: attempt.value,
+    });
+  }
+
+  if (attempt instanceof ShortAnswerAttempt) {
+    return new ShortAnswerAttempt({
+      ...common,
+      questionType: "short_answer",
+      text: attempt.text,
+    });
+  }
+
+  return new NumericAttempt({
+    ...common,
+    questionType: "numeric",
+    value: attempt.value,
+  });
 }
 
 export function useAttempts(sessionId: SessionId | null | undefined) {
@@ -58,7 +113,19 @@ export function useAttempts(sessionId: SessionId | null | undefined) {
     setAttempts(new Map());
   }, []);
 
-  // Yeah, we can definitely extend this
+  const submitAllUnsubmitted = useCallback((submittedAt: number = Date.now()) => {
+    setAttempts((prev) => {
+      let changed = false;
+      const next = new Map(prev);
+      for (const [key, attempt] of next) {
+        if (attempt.submittedAt === null) {
+          next.set(key, withSubmittedAt(attempt, submittedAt));
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
 
   return {
     attempts,
@@ -66,6 +133,7 @@ export function useAttempts(sessionId: SessionId | null | undefined) {
     upsertAttempt,
     setSessionAttempts,
     clearAttempts,
+    submitAllUnsubmitted,
   };
 }
 

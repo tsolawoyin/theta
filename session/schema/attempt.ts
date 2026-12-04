@@ -1,5 +1,6 @@
 import { v4 } from "uuid";
 import { EpochMs } from "./constant";
+import type { SessionMode } from "./session";
 
 export type AttemptQuestionType =
   | "choice"
@@ -15,8 +16,11 @@ export interface AttemptProps {
   questionId: string;
   questionVersion?: number;
   questionType: AttemptQuestionType;
+  /** Session context snapshot for evidence interpretation. */
+  sessionMode: SessionMode;
+  immediateFeedback: boolean;
   presentedAt: EpochMs;
-  /** null while the answer is still in progress */
+  /** null until the attempt is committed/submitted. */
   submittedAt: EpochMs | null;
   /** First time the user provided an answer for this question. */
   firstAnsweredAt?: EpochMs | null;
@@ -56,6 +60,8 @@ export abstract class Attempt {
   readonly questionId: string;
   readonly questionVersion: number;
   readonly questionType: AttemptQuestionType;
+  readonly sessionMode: SessionMode;
+  readonly immediateFeedback: boolean;
   readonly presentedAt: EpochMs;
   readonly submittedAt: EpochMs | null;
   readonly firstAnsweredAt: EpochMs | null;
@@ -70,6 +76,8 @@ export abstract class Attempt {
     this.questionId = props.questionId;
     this.questionVersion = props.questionVersion ?? 1;
     this.questionType = props.questionType;
+    this.sessionMode = props.sessionMode;
+    this.immediateFeedback = props.immediateFeedback;
     this.presentedAt = props.presentedAt;
     this.submittedAt = props.submittedAt;
     this.firstAnsweredAt = props.firstAnsweredAt ?? null;

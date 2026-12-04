@@ -17,6 +17,8 @@ import {
   ShortAnswerAttempt,
   TrueFalseAttempt,
 } from "@/session/schema/attempt";
+import { withSubmittedAt } from "@/session/hooks/use-attempts";
+import { useSessionTimer } from "@/session/hooks/use-session-timer";
 import { useSession } from "@/session/provider/session-provider";
 import { useAuth } from "@/user/provider/user-provider";
 import ExamTabs from "./exam-tabs";
@@ -33,9 +35,30 @@ export default function SessionUI() {
     loading,
     getAttempt,
     upsertAttempt,
+    submitAllUnsubmitted,
   } = useSession();
   const { user } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { remainingSeconds } = useSessionTimer(session);
+
+  const handleSubmit = () => {
+    if (!session) return;
+    const submittedAt = Date.now();
+    submitAllUnsubmitted(submittedAt);
+    setSession(session.submit(submittedAt));
+  };
+
+  useEffect(() => {
+    if (!session) return;
+    if (session.mode !== "exam") return;
+    if (session.durationSeconds === null) return;
+    if (session.submittedAt !== null) return;
+    if (remainingSeconds === 0) {
+      const submittedAt = Date.now();
+      submitAllUnsubmitted(submittedAt);
+      setSession(session.submit(submittedAt));
+    }
+  }, [remainingSeconds, session, setSession, submitAllUnsubmitted]);
 
   useEffect(() => {
     if (!session) return;
@@ -54,6 +77,8 @@ export default function SessionUI() {
       examId: session.currentExamId,
       questionId: question.id,
       questionVersion: 1,
+      sessionMode: session.mode,
+      immediateFeedback: session.immediateFeedback,
       presentedAt: Date.now(),
       submittedAt: null,
       firstAnsweredAt: null,
@@ -147,10 +172,21 @@ export default function SessionUI() {
   const questionNumber = position >= 0 ? position + 1 : 1;
   // Get attempt for the current question. Interesting.
   const attempt = getAttempt(session.currentExamId, currentQuestion.id);
+  const isAutoCommit =
+    session.immediateFeedback &&
+    session.mode === "exam" &&
+    (currentQuestion instanceof TrueFalse ||
+      (currentQuestion instanceof Choice &&
+        currentQuestion.selectionMode === "one"));
+  const canCheck =
+    session.immediateFeedback &&
+    !isAutoCommit &&
+    !!attempt &&
+    attempt.submittedAt === null;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col bg-background px-5 pt-3 pb-3">
-      <SessionHeader session={session} />
+      <SessionHeader session={session} onSubmit={handleSubmit} />
 
       <ExamTabs
         exams={exams}
@@ -186,6 +222,8 @@ export default function SessionUI() {
               examId: attempt.examId,
               questionId: attempt.questionId,
               questionVersion: attempt.questionVersion,
+              sessionMode: attempt.sessionMode,
+              immediateFeedback: attempt.immediateFeedback,
               presentedAt: attempt.presentedAt,
               submittedAt: attempt.submittedAt,
               firstAnsweredAt: attempt.firstAnsweredAt,
@@ -251,8 +289,23 @@ export default function SessionUI() {
           sessionId={session.id}
           examId={session.currentExamId}
           userId={user?.id ?? ""}
+          sessionMode={session.mode}
+          immediateFeedback={session.immediateFeedback}
+          sessionSubmittedAt={session.submittedAt}
           onChange={upsertAttempt}
         />
+
+        {canCheck && (
+          <div className="mt-4">
+            <Button
+              type="button"
+              className="h-12 w-full rounded-[18px] text-base font-bold"
+              onClick={() => upsertAttempt(withSubmittedAt(attempt, Date.now()))}
+            >
+              Check answer
+            </Button>
+          </div>
+        )}
       </div>
 
       <Navigation

@@ -13,10 +13,12 @@ const ANSWERS = [
 export default function TrueFalseQuestion({
   question,
   attempt,
+  locked = false,
   onChange,
 }: {
   question: TrueFalse;
   attempt?: TrueFalseAttempt;
+  locked?: boolean;
   onChange: (value: boolean) => void;
 }) {
   const current =
@@ -28,7 +30,8 @@ export default function TrueFalseQuestion({
     <RadioGroup
       aria-label="True or false answer"
       value={current}
-      onValueChange={(next) => onChange(next === "true")}
+      onValueChange={(next) => !locked && onChange(next === "true")}
+      disabled={locked}
       className="mt-5 grid grid-cols-2 gap-2.5"
     >
       {ANSWERS.map((answer) => {

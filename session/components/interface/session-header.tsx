@@ -1,6 +1,6 @@
 "use client";
 
-import { Calculator, Clock } from "lucide-react";
+import { Calculator } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,18 +16,22 @@ export default function SessionHeader({
   session: Session;
   onSubmit?: () => void;
 }) {
-  const { remainingSeconds, usedFraction } = useSessionTimer(session);
+  const { remainingSeconds } = useSessionTimer(session);
+  const showTimer = session.mode === "exam" && session.durationSeconds !== null;
 
   return (
     <header className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          {/* <Clock className="size-5.5 text-primary" aria-hidden="true" /> */}
-          <div className="flex flex-col">
+          {showTimer ? (
             <span className="font-mono text-[28px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
               {formatDuration(remainingSeconds)}
             </span>
-          </div>
+          ) : (
+            <span className="text-sm font-medium text-muted-foreground">
+              {session.mode === "exam" ? "Exam mode" : "Study mode"}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -44,9 +48,10 @@ export default function SessionHeader({
             type="button"
             variant="outline"
             onClick={onSubmit}
+            disabled={session.submittedAt !== null}
             className="h-11 rounded-[14px] border-destructive/60 px-4.5 text-sm font-bold text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
-            Submit
+            {session.submittedAt !== null ? "Submitted" : "Submit"}
           </Button>
         </div>
       </div>

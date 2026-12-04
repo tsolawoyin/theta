@@ -12,10 +12,12 @@ const OPTION_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export default function ChoiceQuestion({
   question,
   attempt,
+  locked = false,
   onChange,
 }: {
   question: Choice;
   attempt?: ChoiceAttempt;
+  locked?: boolean;
   onChange: (selectedOptionIds: number[]) => void;
 }) {
   const isSingle = question.selectionMode === "one";
@@ -37,7 +39,8 @@ export default function ChoiceQuestion({
         <RadioGroup
           aria-label="Answer options"
           value={picked === null ? "" : String(picked)}
-          onValueChange={(next) => onChange([Number(next)])}
+          onValueChange={(next) => !locked && onChange([Number(next)])}
+          disabled={locked}
           className="gap-2.5"
         >
           {question.options.map((option, index) => {
@@ -101,7 +104,9 @@ export default function ChoiceQuestion({
                 <Checkbox
                   id={id}
                   checked={active}
+                  disabled={locked}
                   onCheckedChange={(checked) => {
+                    if (locked) return;
                     const next = new Set(selected);
                     if (checked) next.add(index);
                     else next.delete(index);

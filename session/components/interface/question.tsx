@@ -16,6 +16,8 @@ import {
   TrueFalseAttempt,
   type SessionAttempt,
 } from "@/session/schema/attempt";
+import { gradeAttempt } from "@/session/lib/grade";
+import type { SessionMode } from "@/session/schema/session";
 import ChoiceQuestion from "./question-types/choice-question";
 import NumericQuestion from "./question-types/numeric-question";
 import ShortAnswerQuestion from "./question-types/short-answer-question";
@@ -27,6 +29,9 @@ interface QuestionProps {
   sessionId: string;
   examId: string;
   userId: string;
+  sessionMode: SessionMode;
+  immediateFeedback: boolean;
+  sessionSubmittedAt: number | null;
   onChange: (attempt: SessionAttempt) => void;
   className?: string;
 }
@@ -37,10 +42,15 @@ export default function Question({
   sessionId,
   examId,
   userId,
+  sessionMode,
+  immediateFeedback,
+  sessionSubmittedAt,
   onChange,
   className,
 }: QuestionProps) {
   const presentedAt = attempt?.presentedAt ?? Date.now();
+  const locked = attempt?.submittedAt != null;
+  const isExamImmediate = sessionMode === "exam" && immediateFeedback;
 
   const type = (() => {
     if (question instanceof Choice) {
@@ -49,8 +59,11 @@ export default function Question({
           key={question.id}
           question={question}
           attempt={attempt instanceof ChoiceAttempt ? attempt : undefined}
+          locked={locked}
           onChange={(selectedOptionIds) => {
             const now = Date.now();
+            const shouldCommit =
+              isExamImmediate && question.selectionMode === "one";
             return onChange(
               new ChoiceAttempt({
                 id: attempt?.id,
@@ -60,8 +73,12 @@ export default function Question({
                 questionId: question.id,
                 questionVersion: 1,
                 questionType: "choice",
+                sessionMode,
+                immediateFeedback,
                 presentedAt,
-                submittedAt: attempt?.submittedAt ?? null,
+                submittedAt: shouldCommit
+                  ? now
+                  : (attempt?.submittedAt ?? null),
                 firstAnsweredAt:
                   attempt?.firstAnsweredAt ??
                   (selectedOptionIds.length > 0 ? now : null),
@@ -82,6 +99,7 @@ export default function Question({
           key={question.id}
           question={question}
           attempt={attempt instanceof TrueFalseAttempt ? attempt : undefined}
+          locked={locked}
           onChange={(value) => {
             const now = Date.now();
             return onChange(
@@ -93,8 +111,12 @@ export default function Question({
                 questionId: question.id,
                 questionVersion: 1,
                 questionType: "true_false",
+                sessionMode,
+                immediateFeedback,
                 presentedAt,
-                submittedAt: attempt?.submittedAt ?? null,
+                submittedAt: isExamImmediate
+                  ? now
+                  : (attempt?.submittedAt ?? null),
                 firstAnsweredAt: attempt?.firstAnsweredAt ?? now,
                 lastInteractedAt: now,
                 flagged: attempt?.flagged ?? false,
@@ -114,6 +136,7 @@ export default function Question({
           attempt={
             attempt instanceof ShortAnswerAttempt ? attempt : undefined
           }
+          locked={locked}
           onChange={(text) => {
             const now = Date.now();
             return onChange(
@@ -125,6 +148,8 @@ export default function Question({
                 questionId: question.id,
                 questionVersion: 1,
                 questionType: "short_answer",
+                sessionMode,
+                immediateFeedback,
                 presentedAt,
                 submittedAt: attempt?.submittedAt ?? null,
                 firstAnsweredAt:
@@ -145,6 +170,7 @@ export default function Question({
           key={question.id}
           question={question}
           attempt={attempt instanceof NumericAttempt ? attempt : undefined}
+          locked={locked}
           onChange={(value) => {
             const now = Date.now();
             return onChange(
@@ -156,6 +182,8 @@ export default function Question({
                 questionId: question.id,
                 questionVersion: 1,
                 questionType: "numeric",
+                sessionMode,
+                immediateFeedback,
                 presentedAt,
                 submittedAt: attempt?.submittedAt ?? null,
                 firstAnsweredAt:
@@ -173,6 +201,11 @@ export default function Question({
     return null;
   })();
 
+  const showFeedback =
+    attempt?.submittedAt != null &&
+    (immediateFeedback || sessionSubmittedAt != null);
+  const grade = showFeedback && attempt ? gradeAttempt(question, attempt) : null;
+
   return (
     <section className={cn("flex flex-col", className)}>
       <MathContent
@@ -180,6 +213,25 @@ export default function Question({
         className="text-2xl font-semibold leading-[1.2] tracking-tight text-foreground"
       />
       {type}
+
+      {showFeedback && (
+        <div
+          className={cn(
+            "mt-5 rounded-[18px] border px-4 py-3 text-sm",
+            grade?.correct
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-destructive/30 bg-destructive/10 text-destructive",
+          )}
+        >
+          <p className="font-semibold">{grade?.label ?? "Submitted"}</p>
+          {question.explanation && (
+            <MathContent
+              html={question.explanation}
+              className="mt-2 text-sm leading-relaxed text-foreground/90"
+            />
+          )}
+        </div>
+      )}
     </section>
   );
 }

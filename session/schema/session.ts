@@ -4,31 +4,38 @@ import Exam, { ExamId } from "./exam";
 
 export type SessionId = string;
 
-export type SessionMode = "practice" | "exam";
+export type SessionMode = "study" | "exam";
 
-export interface SessionInit {
+interface SessionBaseInit {
   id?: SessionId;
   exams: Map<ExamId, Exam>;
   currentExamId?: ExamId;
-
-  mode: SessionMode;
   immediateFeedback: boolean;
-
-  /** null = untimed session */
-  durationSeconds: number | null;
-
   /** defaults to now */
   createdAt?: EpochMs;
-
   /** null until submitted */
   submittedAt: EpochMs | null;
 }
 
+export type SessionInit =
+  | (SessionBaseInit & {
+      mode: "study";
+      /** Study sessions are untimed. */
+      durationSeconds: null;
+    })
+  | (SessionBaseInit & {
+      mode: "exam";
+      /** Exam sessions are timed. */
+      durationSeconds: number;
+    });
+
+type SessionPatch = Partial<
+  Pick<SessionBaseInit, "exams" | "currentExamId" | "immediateFeedback" | "createdAt" | "submittedAt">
+>;
 
 export type NavigationResult =
   | { moved: true; session: Session }
   | { moved: false; wall: "start" | "end"; session: Session };
-
 
 export default class Session {
   readonly id: SessionId;
@@ -38,13 +45,15 @@ export default class Session {
   readonly mode: SessionMode;
   readonly immediateFeedback: boolean;
 
-  /** null = untimed session */
+  /** null for untimed study sessions; number for timed exam sessions */
   readonly durationSeconds: number | null;
   readonly createdAt: EpochMs;
   /** null until submitted */
   readonly submittedAt: EpochMs | null;
 
   constructor(props: SessionInit) {
+    assertValidTiming(props);
+
     this.id = props.id || v4();
     this.exams = props.exams;
     this.currentExamId = props.currentExamId || getFirstExamId(props.exams);
@@ -55,8 +64,16 @@ export default class Session {
     this.submittedAt = props.submittedAt;
   }
 
-  patch(update: Partial<SessionInit>) {
-    return new Session({ ...this, ...update });
+  patch(update: SessionPatch) {
+    return new Session({
+      ...this.toInit(),
+      ...update,
+    });
+  }
+
+  submit(submittedAt: EpochMs = Date.now()): Session {
+    if (this.submittedAt !== null) return this;
+    return this.patch({ submittedAt });
   }
 
   navigate(direction: "prev" | "next"): NavigationResult {
@@ -142,10 +159,48 @@ export default class Session {
     exams.set(exam.id, exam);
 
     return new Session({
-      ...this,
+      ...this.toInit(),
       exams,
       currentExamId: exam.id,
     });
+  }
+
+  private toInit(): SessionInit {
+    if (this.mode === "study") {
+      return {
+        id: this.id,
+        exams: new Map(this.exams),
+        currentExamId: this.currentExamId,
+        mode: "study",
+        immediateFeedback: this.immediateFeedback,
+        durationSeconds: null,
+        createdAt: this.createdAt,
+        submittedAt: this.submittedAt,
+      };
+    }
+
+    return {
+      id: this.id,
+      exams: new Map(this.exams),
+      currentExamId: this.currentExamId,
+      mode: "exam",
+      immediateFeedback: this.immediateFeedback,
+      durationSeconds: this.durationSeconds as number,
+      createdAt: this.createdAt,
+      submittedAt: this.submittedAt,
+    };
+  }
+}
+
+function assertValidTiming(
+  props: Pick<SessionInit, "mode" | "durationSeconds">,
+) {
+  if (props.mode === "study" && props.durationSeconds !== null) {
+    throw new Error("Study sessions must be untimed (durationSeconds: null).");
+  }
+
+  if (props.mode === "exam" && props.durationSeconds === null) {
+    throw new Error("Exam sessions must be timed (durationSeconds: number).");
   }
 }
 

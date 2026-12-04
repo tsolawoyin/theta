@@ -32,9 +32,9 @@ const demoExam = new Exam({
 const examMap = new Map().set(demoExam.id, demoExam);
 // Demo stuffs
 const demoSession = new Session({
-  mode: "exam",
-  immediateFeedback: false,
-  durationSeconds: 4000,
+  mode: "study",
+  immediateFeedback: true,
+  durationSeconds: null,
   createdAt: Date.now(),
   exams: examMap,
   submittedAt: null,

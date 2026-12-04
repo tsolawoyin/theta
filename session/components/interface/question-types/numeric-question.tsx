@@ -7,10 +7,12 @@ import type { NumericAttempt } from "@/session/schema/attempt";
 export default function NumericQuestion({
   question,
   attempt,
+  locked = false,
   onChange,
 }: {
   question: Numeric;
   attempt?: NumericAttempt;
+  locked?: boolean;
   onChange: (value: number | null) => void;
 }) {
   const raw = attempt?.value === null || attempt?.value === undefined
@@ -24,7 +26,9 @@ export default function NumericQuestion({
         step="any"
         inputMode="decimal"
         value={raw}
+        disabled={locked}
         onChange={(event) => {
+          if (locked) return;
           const next = event.target.value;
           onChange(next === "" ? null : Number(next));
         }}
