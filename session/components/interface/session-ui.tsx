@@ -38,6 +38,10 @@ export default function SessionUI() {
     upsertAttempt,
     setSessionAttempts,
     questionShuffles,
+    status: syncStatus,
+    error: syncError,
+    lastSyncedAt,
+    flush: flushSync,
   } = useSession();
   const { user } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -69,7 +73,9 @@ export default function SessionUI() {
             presentedAt: submittedAt,
             submittedAt,
             firstAnsweredAt: null,
-            lastInteractedAt: submittedAt,
+            // A submit-time placeholder is pure unseen review state, not user
+            // interaction, so it must never count as attempt evidence.
+            lastInteractedAt: null,
             flagged: false,
           } as const;
 
@@ -91,9 +97,12 @@ export default function SessionUI() {
     [session, questions, user?.id, getAttempt, setSessionAttempts, setSession],
   );
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!session) return;
     finalizeSession(Date.now());
+    // Local writes are enqueued synchronously by finalizeSession; flush waits
+    // for them before pushing the aggregate to Supabase.
+    await flushSync();
   };
 
   useEffect(() => {
@@ -103,8 +112,9 @@ export default function SessionUI() {
     if (session.submittedAt !== null) return;
     if (remainingSeconds === 0) {
       finalizeSession(Date.now());
+      void flushSync();
     }
-  }, [remainingSeconds, session, finalizeSession]);
+  }, [remainingSeconds, session, finalizeSession, flushSync]);
 
   useEffect(() => {
     if (!session) return;
@@ -256,6 +266,31 @@ export default function SessionUI() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col bg-background px-5 pt-3 pb-3">
       <SessionHeader session={session} onSubmit={handleSubmit} />
+
+      <div className="flex min-h-4 items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span title={syncError ?? undefined}>
+          {syncStatus === "syncing"
+            ? "Saving to cloud..."
+            : syncStatus === "synced"
+              ? lastSyncedAt
+                ? `Synced to cloud · ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                : "Synced to cloud"
+              : syncStatus === "error"
+                ? "Cloud sync failed"
+                : "Saved locally"}
+        </span>
+        {syncStatus === "error" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => void flushSync()}
+          >
+            Retry
+          </Button>
+        )}
+      </div>
 
       <ExamTabs
         exams={exams}

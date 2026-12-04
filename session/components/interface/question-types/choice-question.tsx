@@ -76,14 +76,15 @@ export default function ChoiceQuestion({
         key={id}
         htmlFor={id}
         className={cn(
-          "flex min-h-15 items-center gap-3 rounded-[18px] border bg-card px-3.5 text-left text-lg transition-colors",
+          "flex min-h-15 items-center gap-3 rounded-[18px] border bg-card text-left px-3.5 text-lg transition-colors",
           !showFeedback && "cursor-pointer",
           showFeedback && "cursor-default",
           !showFeedback && active && "border-primary bg-primary/10",
           !showFeedback && !active && "border-border hover:bg-muted/40",
           (isCorrectSelection || isMissedCorrect) &&
             "border-success/60 bg-success-soft text-foreground",
-          isWrongSelection && "border-destructive/60 bg-destructive-soft text-foreground",
+          isWrongSelection &&
+            "border-destructive/60 bg-destructive-soft text-foreground",
           showFeedback &&
             !isCorrectSelection &&
             !isMissedCorrect &&

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useDb } from "@/app/provider/app-provider";
 import type { QuestionId } from "@/bank/schema/constant";
 import {
   ChoiceAttempt,
@@ -10,6 +11,7 @@ import {
 } from "../schema/attempt";
 import type { ExamId } from "../schema/exam";
 import type { SessionId } from "../schema/session";
+import { loadAttempts, saveAttempt, saveAttempts } from "../repository/attempt-repository";
 
 export type AttemptKey = `${ExamId}:${QuestionId}`;
 type AttemptMap = Map<AttemptKey, SessionAttempt>;
@@ -70,13 +72,33 @@ export function withSubmittedAt(attempt: SessionAttempt, submittedAt: number): S
 }
 
 export function useAttempts(sessionId: SessionId | null | undefined) {
+  const db = useDb();
   const [attempts, setAttempts] = useState<AttemptMap>(new Map());
 
-  // Attempts belong to a session; clear local state when the session changes.
+  const reloadAttempts = useCallback(async () => {
+    if (!sessionId) return;
+    const loaded = await loadAttempts(db, sessionId);
+    setAttempts(
+      new Map(
+        loaded.map((attempt) => [
+          makeAttemptKey(attempt.examId, attempt.questionId),
+          attempt,
+        ]),
+      ),
+    );
+  }, [db, sessionId]);
+
   useEffect(() => {
-    // This one is clear
+    let cancelled = false;
     setAttempts(new Map());
-  }, [sessionId]);
+    reloadAttempts().catch((error) => {
+      if (!cancelled) console.error("Failed to load attempts", error);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadAttempts]);
 
   const getAttempt = useCallback(
     (examId: ExamId, questionId: QuestionId) => {
@@ -85,46 +107,65 @@ export function useAttempts(sessionId: SessionId | null | undefined) {
     [attempts],
   );
 
-  const upsertAttempt = useCallback((attempt: SessionAttempt) => {
-    // Everything is happening inside a setAttempts, which makes things quite interesting and cool.
-    setAttempts((prev) => {
-      // copy old attempts map
-      const next = new Map(prev);
-      // set the new attempt on it
-      next.set(makeAttemptKey(attempt.examId, attempt.questionId), attempt);
-      // and return
-      return next;
-    });
-  }, []);
+  const upsertAttempt = useCallback(
+    (attempt: SessionAttempt) => {
+      setAttempts((prev) => {
+        const next = new Map(prev);
+        next.set(makeAttemptKey(attempt.examId, attempt.questionId), attempt);
+        return next;
+      });
+      void saveAttempt(db, attempt).catch((error) => {
+        console.error("Failed to save attempt", error);
+      });
+    },
+    [db],
+  );
 
-  const setSessionAttempts = useCallback((nextAttempts: SessionAttempt[]) => {
-    setAttempts(
-      new Map(
-        nextAttempts.map((attempt) => [
-          makeAttemptKey(attempt.examId, attempt.questionId),
-          attempt,
-        ]),
-      ),
-    );
-  }, []);
+  const setSessionAttempts = useCallback(
+    (nextAttempts: SessionAttempt[]) => {
+      setAttempts(
+        new Map(
+          nextAttempts.map((attempt) => [
+            makeAttemptKey(attempt.examId, attempt.questionId),
+            attempt,
+          ]),
+        ),
+      );
+      void saveAttempts(db, nextAttempts).catch((error) => {
+        console.error("Failed to save attempts", error);
+      });
+    },
+    [db],
+  );
 
   const clearAttempts = useCallback(() => {
     setAttempts(new Map());
   }, []);
 
-  const submitAllUnsubmitted = useCallback((submittedAt: number = Date.now()) => {
-    setAttempts((prev) => {
-      let changed = false;
-      const next = new Map(prev);
-      for (const [key, attempt] of next) {
-        if (attempt.submittedAt === null) {
-          next.set(key, withSubmittedAt(attempt, submittedAt));
-          changed = true;
+  const submitAllUnsubmitted = useCallback(
+    (submittedAt: number = Date.now()) => {
+      setAttempts((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        const changedAttempts: SessionAttempt[] = [];
+        for (const [key, attempt] of next) {
+          if (attempt.submittedAt === null) {
+            const submitted = withSubmittedAt(attempt, submittedAt);
+            next.set(key, submitted);
+            changedAttempts.push(submitted);
+            changed = true;
+          }
         }
-      }
-      return changed ? next : prev;
-    });
-  }, []);
+        if (changedAttempts.length > 0) {
+          void saveAttempts(db, changedAttempts).catch((error) => {
+            console.error("Failed to save submitted attempts", error);
+          });
+        }
+        return changed ? next : prev;
+      });
+    },
+    [db],
+  );
 
   return {
     attempts,
@@ -133,6 +174,7 @@ export function useAttempts(sessionId: SessionId | null | undefined) {
     setSessionAttempts,
     clearAttempts,
     submitAllUnsubmitted,
+    reloadAttempts,
   };
 }
 

@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Session, { SessionId } from "../schema/session";
 import { Choice, Question } from "@/bank/schema/question";
 import { QuestionId } from "@/bank/schema/constant";
 import { fetchQuestionsByIds } from "@/bank/repository/question-repository";
 import { shuffleChoiceQuestion } from "@/session/lib/shuffle-options";
-import { useSupabase } from "@/app/provider/app-provider";
+import { useDb, useSupabase } from "@/app/provider/app-provider";
 import Exam from "../schema/exam";
 import { v4 } from "uuid";
 import { useAttempts } from "./use-attempts";
+import { loadSession, saveSession } from "../repository/session-repository";
+import { pullSessionAggregate } from "../repository/sync-repository";
+import { useSessionSync } from "./use-session-sync";
+import { useAuth } from "@/user/provider/user-provider";
 
 // exactly.... we can create it like"
 const sessionId = v4();
@@ -68,6 +72,8 @@ const demoSession = new Session({
 
 export function useNewSession(id: SessionId) {
   const supabase = useSupabase();
+  const db = useDb();
+  const { user } = useAuth();
 
   const [session, setSession] = useState<Session | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -76,10 +82,16 @@ export function useNewSession(id: SessionId) {
     Map<QuestionId, number[]>
   >(new Map());
   const attemptState = useAttempts(session?.id);
+  const sync = useSessionSync(session?.id);
 
-  useEffect(() => {
-    console.log(attemptState.attempts);
-  }, [attemptState.attempts]);
+  const updateSession = useCallback(
+    (next: Session) => {
+      setSession(next);
+      if (!user?.id) return Promise.resolve();
+      return saveSession(db, next, user.id);
+    },
+    [db, user?.id],
+  );
 
   const fetchQuestions = async (ids: QuestionId[]) => {
     const loaded = await fetchQuestionsByIds(supabase, ids);
@@ -88,27 +100,39 @@ export function useNewSession(id: SessionId) {
   };
 
   const fetchSession = async () => {
-    // fetch session
-    const session = demoSession;
-    // fetch exams
-    const questionIds = [...session.exams.values()].flatMap(
+    if (id && user?.id) {
+      try {
+        const hydrated = await pullSessionAggregate(supabase, db, id, user.id);
+        if (hydrated) await attemptState.reloadAttempts();
+      } catch (error) {
+        console.error("Failed to hydrate session from Supabase", error);
+      }
+    }
+
+    const loadedSession = id ? await loadSession(db, id) : demoSession;
+    if (!loadedSession) {
+      setSession(null);
+      setQuestions([]);
+      setLoading(false);
+      return;
+    }
+
+    const questionIds = [...loadedSession.exams.values()].flatMap(
       (exam) => exam.questionIds,
     );
-    setSession(session);
-    // fetch questions
+    setSession(loadedSession);
     const loaded = await fetchQuestions(questionIds);
-    // build questionId -> examId mapping (ExamId is just string)
+
     const questionIdToExamId = new Map<QuestionId, string>();
-    session.exams.forEach((exam, eid) => {
+    loadedSession.exams.forEach((exam, eid) => {
       exam.questionIds.forEach((qid) => questionIdToExamId.set(qid, eid));
     });
-    // compute deterministic shuffle mapping for Choice questions
     setQuestionShuffles(
       new Map(
         loaded.map((q) => {
           if (q instanceof Choice) {
-            const examId = questionIdToExamId.get(q.id) ?? ('demo' as const);
-            const seed = `${session.id}:${examId}:${q.id}`;
+            const examId = questionIdToExamId.get(q.id) ?? "demo";
+            const seed = `${loadedSession.id}:${examId}:${q.id}`;
             const { mapping } = shuffleChoiceQuestion(q as Choice, seed);
             return [q.id, mapping] as const;
           }
@@ -124,14 +148,15 @@ export function useNewSession(id: SessionId) {
       console.error("Failed to load session questions", error);
       setLoading(false);
     });
-  }, [supabase]);
+  }, [supabase, db, id, user?.id]);
 
   return {
     session,
-    setSession,
+    setSession: updateSession,
     questions,
     loading,
     questionShuffles,
     ...attemptState,
+    ...sync,
   };
 }
