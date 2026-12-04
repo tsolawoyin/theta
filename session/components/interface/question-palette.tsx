@@ -1,6 +1,6 @@
 "use client";
 
-import { Flag } from "lucide-react";
+import { Check, Flag, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,8 @@ import type { SessionAttempt } from "@/session/schema/attempt";
 import type { ExamId } from "@/session/schema/exam";
 import type Session from "@/session/schema/session";
 
+type QuestionStatus = "unanswered" | "answered" | "correct" | "incorrect";
+
 function shortLabel(name: string) {
   const trimmed = name.trim();
   if (!trimmed) return "EXM";
@@ -27,12 +29,14 @@ export default function QuestionPalette({
   session,
   onNavigate,
   getAttempt,
+  getQuestionStatus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   session: Session;
   onNavigate: (session: Session) => void;
   getAttempt: (examId: ExamId, questionId: QuestionId) => SessionAttempt | undefined;
+  getQuestionStatus?: (examId: ExamId, questionId: QuestionId) => QuestionStatus;
 }) {
   const exams = [...session.exams.values()];
   const activeExam = session.exams.get(session.currentExamId);
@@ -106,8 +110,24 @@ export default function QuestionPalette({
               Not answered
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-3.5 rounded-[5px] bg-primary ring-2 ring-background ring-offset-2 ring-offset-primary/40" />
-              Current
+              <span className="size-3.5 rounded-[5px] border border-primary/30 bg-primary/15" />
+              Answered
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="flex size-3.5 items-center justify-center rounded-[5px] bg-success text-success-foreground">
+                <Check className="size-2.5" strokeWidth={3} />
+              </span>
+              Correct
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="flex size-3.5 items-center justify-center rounded-[5px] border border-destructive/40 bg-destructive/10 text-destructive">
+                <X className="size-2.5" strokeWidth={3} />
+              </span>
+              Incorrect
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-3.5 rounded-[5px] bg-foreground" />
+              You are here
             </span>
             <span className="flex items-center gap-1.5">
               <Flag className="size-3.5 text-destructive" aria-hidden="true" />
@@ -117,33 +137,54 @@ export default function QuestionPalette({
 
           <div className="mt-3.5 grid grid-cols-6 gap-2 overflow-y-auto pb-1">
             {activeExam.questionIds.map((questionId, index) => {
+              const attempt = getAttempt(activeExam.id, questionId);
               const isCurrent = index === currentIndex;
-              const isFlagged = !!getAttempt(activeExam.id, questionId)?.flagged;
+              const isFlagged = !!attempt?.flagged;
+              const status: QuestionStatus =
+                getQuestionStatus?.(activeExam.id, questionId) ??
+                (attempt?.firstAnsweredAt != null ? "answered" : "unanswered");
               const number = index + 1;
 
               return (
                 <button
                   key={questionId}
                   type="button"
-                  aria-label={`Question ${number}${isCurrent ? ", current" : ""}${isFlagged ? ", flagged" : ""}`}
+                  aria-label={`Question ${number}${isCurrent ? ", you are here" : ""}${status !== "unanswered" ? `, ${status}` : ""}${isFlagged ? ", flagged" : ""}`}
                   aria-current={isCurrent ? "true" : undefined}
                   onClick={() => jumpTo(index)}
                   className={cn(
-                    "relative min-h-12 rounded-[14px] text-base font-bold transition-colors",
-                    isCurrent
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border bg-card text-foreground hover:bg-muted/60",
+                    "relative flex min-h-12 items-center justify-center rounded-[14px] text-base font-bold transition-colors",
+                    !isCurrent && status === "correct" &&
+                      "bg-success text-success-foreground hover:bg-success/90",
+                    !isCurrent && status === "incorrect" &&
+                      "border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15",
+                    !isCurrent && status === "answered" &&
+                      "border border-primary/30 bg-primary/15 text-foreground hover:bg-primary/20",
+                    !isCurrent && status === "unanswered" &&
+                      "border border-border bg-card text-foreground hover:bg-muted/60",
+                    isCurrent &&
+                      "bg-foreground text-background hover:bg-foreground/90",
                   )}
                 >
-                  {number}
+                  {status === "correct" ? (
+                    <Check className="size-5" strokeWidth={3} aria-hidden="true" />
+                  ) : status === "incorrect" ? (
+                    <X className="size-5" strokeWidth={3} aria-hidden="true" />
+                  ) : (
+                    number
+                  )}
                   {isFlagged && (
                     <Flag
                       aria-hidden="true"
                       className={cn(
-                        "absolute top-1 right-1 size-3",
+                        "absolute top-1 right-1 size-3 fill-current",
                         isCurrent
-                          ? "text-primary-foreground/90 fill-current"
-                          : "text-destructive fill-current",
+                          ? "text-background/80"
+                          : status === "correct"
+                            ? "text-success-foreground/90"
+                            : status === "incorrect"
+                              ? "text-destructive"
+                              : "text-destructive",
                       )}
                     />
                   )}

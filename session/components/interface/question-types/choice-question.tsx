@@ -1,5 +1,7 @@
 "use client";
 
+import { Check, X } from "lucide-react";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Choice } from "@/bank/schema/question";
@@ -9,15 +11,22 @@ import type { ChoiceAttempt } from "@/session/schema/attempt";
 
 const OPTION_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
+type ChoiceFeedback = {
+  show: boolean;
+  correctIndices: number[];
+};
+
 export default function ChoiceQuestion({
   question,
   attempt,
   locked = false,
+  feedback,
   onChange,
 }: {
   question: Choice;
   attempt?: ChoiceAttempt;
   locked?: boolean;
+  feedback?: ChoiceFeedback;
   onChange: (selectedOptionIds: number[]) => void;
 }) {
   const isSingle = question.selectionMode === "one";
@@ -25,13 +34,84 @@ export default function ChoiceQuestion({
     isSingle && attempt?.selectedOptionIds.length
       ? attempt.selectedOptionIds[0]
       : null;
-  const selected = new Set(isSingle ? [] : attempt?.selectedOptionIds ?? []);
+  const selected = new Set(isSingle ? [] : (attempt?.selectedOptionIds ?? []));
+  const showFeedback = feedback?.show ?? false;
+  const correctSet = new Set(feedback?.correctIndices ?? []);
 
   if (question.options.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">No options available.</p>
     );
   }
+
+  const renderOption = (option: string, index: number, input: React.ReactNode) => {
+    const id = `${question.id}-option-${index}`;
+    const active = isSingle ? picked === index : selected.has(index);
+    const label = OPTION_LABELS[index] ?? String(index + 1);
+    const isCorrectOption = correctSet.has(index);
+    const isWrongSelection = showFeedback && active && !isCorrectOption;
+    const isCorrectSelection = showFeedback && active && isCorrectOption;
+    const isMissedCorrect = showFeedback && !active && isCorrectOption;
+
+    return (
+      <label
+        key={id}
+        htmlFor={id}
+        className={cn(
+          "flex min-h-15 items-center gap-3 rounded-[18px] border bg-card px-3.5 text-left text-lg transition-colors",
+          !showFeedback && "cursor-pointer",
+          showFeedback && "cursor-default",
+          !showFeedback && active && "border-primary bg-primary/10",
+          !showFeedback && !active && "border-border hover:bg-muted/40",
+          (isCorrectSelection || isMissedCorrect) &&
+            "border-success/60 bg-success-soft text-foreground",
+          isWrongSelection && "border-destructive/60 bg-destructive-soft text-foreground",
+          showFeedback &&
+            !isCorrectSelection &&
+            !isMissedCorrect &&
+            !isWrongSelection &&
+            "border-border opacity-[0.55]",
+        )}
+      >
+        {input}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold",
+            !showFeedback && active && "bg-primary text-primary-foreground",
+            !showFeedback && !active && "bg-muted text-muted-foreground",
+            (isCorrectSelection || isMissedCorrect) &&
+              "bg-success text-success-foreground",
+            isWrongSelection && "bg-destructive text-destructive-foreground",
+            showFeedback &&
+              !isCorrectSelection &&
+              !isMissedCorrect &&
+              !isWrongSelection &&
+              "bg-muted text-muted-foreground",
+          )}
+        >
+          {showFeedback && isCorrectOption ? (
+            <Check className="size-4" strokeWidth={3} />
+          ) : showFeedback && isWrongSelection ? (
+            <X className="size-4" strokeWidth={3} />
+          ) : (
+            label
+          )}
+        </span>
+        <MathContent html={option} className="min-w-0 flex-1 py-3.5" />
+        {showFeedback && isCorrectOption && (
+          <span className="shrink-0 text-[11px] font-bold tracking-[0.06em] text-success-soft-foreground">
+            CORRECT
+          </span>
+        )}
+        {showFeedback && isWrongSelection && (
+          <span className="shrink-0 text-[11px] font-bold tracking-[0.06em] text-destructive">
+            YOUR ANSWER
+          </span>
+        )}
+      </label>
+    );
+  };
 
   return (
     <div className="mt-5 flex flex-col gap-2.5">
@@ -43,42 +123,17 @@ export default function ChoiceQuestion({
           disabled={locked}
           className="gap-2.5"
         >
-          {question.options.map((option, index) => {
-            const id = `${question.id}-option-${index}`;
-            const active = picked === index;
-            const label = OPTION_LABELS[index] ?? String(index + 1);
-            return (
-              <label
-                key={id}
-                htmlFor={id}
-                className={cn(
-                  "flex min-h-15 cursor-pointer items-center gap-3.5 rounded-[18px] border bg-card text-left text-lg transition-colors",
-                  active
-                    ? "border-primary bg-primary/10"
-                    : "border-border hover:bg-muted/40",
-                )}
-              >
-                <RadioGroupItem
-                  id={id}
-                  value={String(index)}
-                  className="sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-7.5 shrink-0 items-center justify-center rounded-full text-sm",
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {label}
-                </span>
-                <MathContent html={option} className="min-w-0 flex-1" />
-                <span className="sr-only">Option {label}</span>
-              </label>
-            );
-          })}
+          {question.options.map((option, index) =>
+            renderOption(
+              option,
+              index,
+              <RadioGroupItem
+                id={`${question.id}-option-${index}`}
+                value={String(index)}
+                className="sr-only"
+              />,
+            ),
+          )}
         </RadioGroup>
       ) : (
         <div
@@ -88,46 +143,22 @@ export default function ChoiceQuestion({
         >
           {question.options.map((option, index) => {
             const id = `${question.id}-option-${index}`;
-            const active = selected.has(index);
-            const label = OPTION_LABELS[index] ?? String(index + 1);
-            return (
-              <label
-                key={id}
-                htmlFor={id}
-                className={cn(
-                  "flex min-h-15 cursor-pointer items-center gap-3.5 rounded-[18px] border bg-card text-left text-lg transition-colors",
-                  active
-                    ? "border-primary bg-primary/10"
-                    : "border-border hover:bg-muted/40",
-                )}
-              >
-                <Checkbox
-                  id={id}
-                  checked={active}
-                  disabled={locked}
-                  onCheckedChange={(checked) => {
-                    if (locked) return;
-                    const next = new Set(selected);
-                    if (checked) next.add(index);
-                    else next.delete(index);
-                    onChange([...next].sort((a, b) => a - b));
-                  }}
-                  className="sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-7.5 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {label}
-                </span>
-                <MathContent html={option} className="min-w-0 flex-1" />
-                <span className="sr-only">Option {label}</span>
-              </label>
+            return renderOption(
+              option,
+              index,
+              <Checkbox
+                id={id}
+                checked={selected.has(index)}
+                disabled={locked}
+                onCheckedChange={(checked) => {
+                  if (locked) return;
+                  const next = new Set(selected);
+                  if (checked) next.add(index);
+                  else next.delete(index);
+                  onChange([...next].sort((a, b) => a - b));
+                }}
+                className="sr-only"
+              />,
             );
           })}
         </div>

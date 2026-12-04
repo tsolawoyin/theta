@@ -18,6 +18,7 @@ import {
   TrueFalseAttempt,
 } from "@/session/schema/attempt";
 import { withSubmittedAt } from "@/session/hooks/use-attempts";
+import { gradeAttempt } from "@/session/lib/grade";
 import { useSessionTimer } from "@/session/hooks/use-session-timer";
 import { useSession } from "@/session/provider/session-provider";
 import { useAuth } from "@/user/provider/user-provider";
@@ -184,6 +185,29 @@ export default function SessionUI() {
     !!attempt &&
     attempt.submittedAt === null;
 
+  const questionById = new Map(questions.map((q) => [q.id, q]));
+  const getQuestionStatus = (examId: string, questionId: string) => {
+    const a = getAttempt(examId, questionId);
+    if (!a) return "unanswered" as const;
+
+    const showFeedback =
+      a.submittedAt != null &&
+      (a.immediateFeedback || session.submittedAt != null);
+    if (showFeedback && examId === session.currentExamId) {
+      const q = questionById.get(questionId);
+      if (q) {
+        const g = gradeAttempt(q, a);
+        if (g) return g.correct ? ("correct" as const) : ("incorrect" as const);
+      }
+    }
+
+    if (a.firstAnsweredAt != null || a.submittedAt != null) {
+      return "answered" as const;
+    }
+
+    return "unanswered" as const;
+  };
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col bg-background px-5 pt-3 pb-3">
       <SessionHeader session={session} onSubmit={handleSubmit} />
@@ -282,7 +306,7 @@ export default function SessionUI() {
         </Button>
       </div>
 
-      <div className="mt-1.5 flex-1">
+      <div className="mt-1.5 min-h-0 flex-1 overflow-y-auto pb-2">
         <Question
           question={currentQuestion}
           attempt={attempt}
@@ -294,18 +318,6 @@ export default function SessionUI() {
           sessionSubmittedAt={session.submittedAt}
           onChange={upsertAttempt}
         />
-
-        {canCheck && (
-          <div className="mt-4">
-            <Button
-              type="button"
-              className="h-12 w-full rounded-[18px] text-base font-bold"
-              onClick={() => upsertAttempt(withSubmittedAt(attempt, Date.now()))}
-            >
-              Check answer
-            </Button>
-          </div>
-        )}
       </div>
 
       <Navigation
@@ -314,6 +326,11 @@ export default function SessionUI() {
         total={exam.questionIds.length}
         onNavigate={setSession}
         onOpenPalette={() => setPaletteOpen(true)}
+        canCheck={canCheck}
+        onCheck={() => {
+          if (!attempt) return;
+          upsertAttempt(withSubmittedAt(attempt, Date.now()));
+        }}
       />
 
       <QuestionPalette
@@ -322,6 +339,7 @@ export default function SessionUI() {
         session={session}
         onNavigate={setSession}
         getAttempt={getAttempt}
+        getQuestionStatus={getQuestionStatus}
       />
     </main>
   );

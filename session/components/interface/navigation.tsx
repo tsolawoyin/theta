@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, LayoutGrid } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, LayoutGrid } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type Session from "@/session/schema/session";
@@ -11,12 +11,16 @@ export default function Navigation({
   total,
   onNavigate,
   onOpenPalette,
+  canCheck = false,
+  onCheck,
 }: {
   session: Session;
   position: number;
   total: number;
   onNavigate: (session: Session) => void;
   onOpenPalette: () => void;
+  canCheck?: boolean;
+  onCheck?: () => void;
 }) {
   const canPrev = session.prev().moved;
   const canNext = session.next().moved;
@@ -55,15 +59,26 @@ export default function Navigation({
         </span>
       </Button>
 
-      <Button
-        type="button"
-        disabled={!canNext}
-        onClick={() => move("next")}
-        className="h-14 w-[108px] shrink-0 gap-1.5 rounded-[18px] text-base font-bold"
-      >
-        Next
-        <ArrowRight className="size-[18px]" />
-      </Button>
+      {canCheck ? (
+        <Button
+          type="button"
+          onClick={onCheck}
+          className="h-14 w-[108px] shrink-0 gap-1.5 rounded-[18px] text-base font-bold"
+        >
+          Check
+          <Check className="size-[18px]" />
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          disabled={!canNext}
+          onClick={() => move("next")}
+          className="h-14 w-[108px] shrink-0 gap-1.5 rounded-[18px] text-base font-bold"
+        >
+          Next
+          <ArrowRight className="size-[18px]" />
+        </Button>
+      )}
     </nav>
   );
 }

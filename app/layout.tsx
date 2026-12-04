@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import AppProvider from "@/app/provider/app-provider";
@@ -37,6 +37,19 @@ const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["500"],
   variable: "--font-plex-mono",
+});
+
+const bricolageGrotesque = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin"],
+  axes: ["opsz"],
+  display: "swap",
+});
+
+const figtree = Figtree({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 // Mirrors the saved theme into a cookie before paint so the manifest served on
@@ -130,8 +143,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         "h-full",
         "antialiased",
         "font-sans",
-        plexSans.variable,
-        plexMono.variable,
+        bricolageGrotesque.variable,
+        figtree.variable,
       )}
       suppressHydrationWarning
     >
