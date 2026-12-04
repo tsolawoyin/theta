@@ -46,6 +46,9 @@ import User from "@/user/schema/user";
 
 type Supabase = SupabaseClient<Database>;
 
+/** Chunk size for `.in(...)` lists; large banks (4k+ nodes) need batching. */
+const CHUNK_SIZE = 500;
+
 /** All rows needed to rebuild one bank, from either Supabase or Dexie. */
 interface BankRows {
   bank: BankRow;
@@ -223,6 +226,21 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
   }
 
   /** Fetch a full bank row set from Supabase. */
+  async function fetchInChunks<T>(
+    ids: string[],
+    query: (slice: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  ): Promise<T[]> {
+    if (ids.length === 0) return [];
+    const out: T[] = [];
+    for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+      const slice = ids.slice(i, i + CHUNK_SIZE);
+      const result = await query(slice);
+      if (result.error) throw result.error;
+      out.push(...(result.data ?? []));
+    }
+    return out;
+  }
+
   async function fetchRows(bankId: string): Promise<BankRows | null> {
     const { data: bank, error: bankError } = await supabase
       .schema("qbase")
@@ -244,60 +262,58 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
 
     const nodeIds = (nodes ?? []).map((node) => node.id);
 
-    // An empty list makes PostgREST emit `= ANY('{}')`, i.e. no rows.
+    // Banks can be large (4k+ nodes). PostgREST `.in(...)` puts ids in the URL,
+    // so chunk `.in()` lists and merge results instead of one huge request.
+    // An empty id list makes PostgREST emit `= ANY('{}')`, i.e. no rows.
     const [
-      foldersRes,
-      questionsRes,
-      choiceRes,
-      trueFalseRes,
-      shortAnswerRes,
-      numericRes,
+      folders,
+      questions,
+      choiceQuestions,
+      trueFalseQuestions,
+      shortAnswerQuestions,
+      numericQuestions,
       bankTagsRes,
     ] = await Promise.all([
-      supabase.schema("qbase").from("folders").select("*").in("node_id", nodeIds),
-      supabase.schema("qbase").from("questions").select("*").in("node_id", nodeIds),
-      supabase.schema("qbase").from("choice_questions").select("*").in("question_id", nodeIds),
-      supabase.schema("qbase").from("true_false_questions").select("*").in("question_id", nodeIds),
-      supabase
-        .schema("qbase")
-        .from("short_answer_questions")
-        .select("*")
-        .in("question_id", nodeIds),
-      supabase.schema("qbase").from("numeric_questions").select("*").in("question_id", nodeIds),
+      fetchInChunks<FolderRow>(nodeIds, (ids) =>
+        supabase.schema("qbase").from("folders").select("*").in("node_id", ids),
+      ),
+      fetchInChunks<QuestionRow>(nodeIds, (ids) =>
+        supabase.schema("qbase").from("questions").select("*").in("node_id", ids),
+      ),
+      fetchInChunks<ChoiceQuestionRow>(nodeIds, (ids) =>
+        supabase.schema("qbase").from("choice_questions").select("*").in("question_id", ids),
+      ),
+      fetchInChunks<TrueFalseQuestionRow>(nodeIds, (ids) =>
+        supabase.schema("qbase").from("true_false_questions").select("*").in("question_id", ids),
+      ),
+      fetchInChunks<ShortAnswerQuestionRow>(nodeIds, (ids) =>
+        supabase.schema("qbase").from("short_answer_questions").select("*").in("question_id", ids),
+      ),
+      fetchInChunks<NumericQuestionRow>(nodeIds, (ids) =>
+        supabase.schema("qbase").from("numeric_questions").select("*").in("question_id", ids),
+      ),
       supabase.schema("qbase").from("bank_tags").select("*").eq("bank_id", bankId),
     ]);
 
-    for (const res of [
-      foldersRes,
-      questionsRes,
-      choiceRes,
-      trueFalseRes,
-      shortAnswerRes,
-      numericRes,
-      bankTagsRes,
-    ]) {
-      if (res.error) throw res.error;
-    }
+    if (bankTagsRes.error) throw bankTagsRes.error;
 
-    const tagIds = (bankTagsRes.data ?? []).map((row) => row.tag_id);
-    const { data: tags, error: tagsError } =
-      tagIds.length > 0
-        ? await supabase.schema("qbase").from("tags").select("*").in("id", tagIds)
-        : { data: [], error: null };
-
-    if (tagsError) throw tagsError;
+    const bankTags = bankTagsRes.data ?? [];
+    const tagIds = bankTags.map((row) => row.tag_id);
+    const tags = await fetchInChunks<TagRow>(tagIds, (ids) =>
+      supabase.schema("qbase").from("tags").select("*").in("id", ids),
+    );
 
     return {
       bank,
       nodes: nodes ?? [],
-      folders: foldersRes.data ?? [],
-      questions: questionsRes.data ?? [],
-      choiceQuestions: choiceRes.data ?? [],
-      trueFalseQuestions: trueFalseRes.data ?? [],
-      shortAnswerQuestions: shortAnswerRes.data ?? [],
-      numericQuestions: numericRes.data ?? [],
-      bankTags: bankTagsRes.data ?? [],
-      tags: tags ?? [],
+      folders,
+      questions,
+      choiceQuestions,
+      trueFalseQuestions,
+      shortAnswerQuestions,
+      numericQuestions,
+      bankTags,
+      tags,
     };
   }
 

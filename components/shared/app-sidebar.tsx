@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/user/provider/user-provider";
+import { useAutoDownloadOwnBanks } from "@/bank/hooks/use-auto-download-own-banks";
 
 type NavItem = {
   title: string;
@@ -63,6 +64,8 @@ export default function AppSidebar() {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { isMobile, setOpen, setOpenMobile } = useSidebar();
+  // Auto-download own banks from Supabase into Dexie once a user is active.
+  useAutoDownloadOwnBanks();
 
   const closeSidebar = () => {
     if (isMobile) setOpenMobile(false);
