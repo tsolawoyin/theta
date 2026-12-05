@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchAll } from "@/lib/fetch-all";
 
 import { useDb, useSupabase } from "@/app/provider/app-provider";
 import { createBankRepository } from "@/bank/repository/bank-repository";
@@ -59,15 +60,16 @@ export function useAutoDownloadOwnBanks(): AutoDownloadOwnBanksState {
 
     void (async () => {
       try {
-        const { data, error: listError } = await supabase
-          .schema("qbase")
-          .from("banks")
-          .select("id")
-          .eq("author_id", userId);
-
-        if (listError) throw listError;
-
-        const banks = data ?? [];
+        const banks = await fetchAll<{ id: string }>((from, to) =>
+          supabase
+            .schema("qbase")
+            .from("banks")
+            .select("id")
+            .eq("author_id", userId)
+            .order("id")
+            .range(from, to),
+        );
+        
         const synced: string[] = [];
 
         for (const bank of banks) {
@@ -84,7 +86,9 @@ export function useAutoDownloadOwnBanks(): AutoDownloadOwnBanksState {
       } catch (cause) {
         if (!cancelled) {
           setError(
-            cause instanceof Error ? cause.message : "Could not download banks.",
+            cause instanceof Error
+              ? cause.message
+              : "Could not download banks.",
           );
         }
       } finally {

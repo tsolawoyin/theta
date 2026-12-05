@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-
+import { fetchAll } from "@/lib/fetch-all";
 import Bank from "@/bank/schema/bank";
 import {
   BANK_DRAFT_SCHEMA_VERSION,
@@ -212,7 +212,13 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       const { data: inserted, error: insertError } = await supabase
         .schema("qbase")
         .from("tags")
-        .insert(missing.map((tag) => ({ id: tag.id, name: tag.name, slug: tag.slug })))
+        .insert(
+          missing.map((tag) => ({
+            id: tag.id,
+            name: tag.name,
+            slug: tag.slug,
+          })),
+        )
         .select("*");
 
       if (insertError) throw insertError;
@@ -228,7 +234,9 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
   /** Fetch a full bank row set from Supabase. */
   async function fetchInChunks<T>(
     ids: string[],
-    query: (slice: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>,
+    query: (
+      slice: string[],
+    ) => PromiseLike<{ data: T[] | null; error: unknown }>,
   ): Promise<T[]> {
     if (ids.length === 0) return [];
     const out: T[] = [];
@@ -252,15 +260,17 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
     if (bankError) throw bankError;
     if (!bank) return null;
 
-    const { data: nodes, error: nodesError } = await supabase
-      .schema("qbase")
-      .from("bank_nodes")
-      .select("*")
-      .eq("bank_id", bankId);
+    const nodes = await fetchAll<BankNodeRow>((from, to) =>
+      supabase
+        .schema("qbase")
+        .from("bank_nodes")
+        .select("*")
+        .eq("bank_id", bankId)
+        .order("id")
+        .range(from, to),
+    );
 
-    if (nodesError) throw nodesError;
-
-    const nodeIds = (nodes ?? []).map((node) => node.id);
+    const nodeIds = nodes.map((node) => node.id);
 
     // Banks can be large (4k+ nodes). PostgREST `.in(...)` puts ids in the URL,
     // so chunk `.in()` lists and merge results instead of one huge request.
@@ -278,21 +288,45 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
         supabase.schema("qbase").from("folders").select("*").in("node_id", ids),
       ),
       fetchInChunks<QuestionRow>(nodeIds, (ids) =>
-        supabase.schema("qbase").from("questions").select("*").in("node_id", ids),
+        supabase
+          .schema("qbase")
+          .from("questions")
+          .select("*")
+          .in("node_id", ids),
       ),
       fetchInChunks<ChoiceQuestionRow>(nodeIds, (ids) =>
-        supabase.schema("qbase").from("choice_questions").select("*").in("question_id", ids),
+        supabase
+          .schema("qbase")
+          .from("choice_questions")
+          .select("*")
+          .in("question_id", ids),
       ),
       fetchInChunks<TrueFalseQuestionRow>(nodeIds, (ids) =>
-        supabase.schema("qbase").from("true_false_questions").select("*").in("question_id", ids),
+        supabase
+          .schema("qbase")
+          .from("true_false_questions")
+          .select("*")
+          .in("question_id", ids),
       ),
       fetchInChunks<ShortAnswerQuestionRow>(nodeIds, (ids) =>
-        supabase.schema("qbase").from("short_answer_questions").select("*").in("question_id", ids),
+        supabase
+          .schema("qbase")
+          .from("short_answer_questions")
+          .select("*")
+          .in("question_id", ids),
       ),
       fetchInChunks<NumericQuestionRow>(nodeIds, (ids) =>
-        supabase.schema("qbase").from("numeric_questions").select("*").in("question_id", ids),
+        supabase
+          .schema("qbase")
+          .from("numeric_questions")
+          .select("*")
+          .in("question_id", ids),
       ),
-      supabase.schema("qbase").from("bank_tags").select("*").eq("bank_id", bankId),
+      supabase
+        .schema("qbase")
+        .from("bank_tags")
+        .select("*")
+        .eq("bank_id", bankId),
     ]);
 
     if (bankTagsRes.error) throw bankTagsRes.error;
@@ -350,16 +384,27 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       nodes,
       folders: folders.filter((row): row is LocalFolder => Boolean(row)),
       questions: questions.filter((row): row is LocalQuestion => Boolean(row)),
-      choiceQuestions: choiceQuestions.filter((row): row is LocalChoiceQuestion => Boolean(row)),
-      trueFalseQuestions: trueFalseQuestions.filter((row): row is LocalTrueFalseQuestion => Boolean(row)),
-      shortAnswerQuestions: shortAnswerQuestions.filter((row): row is LocalShortAnswerQuestion => Boolean(row)),
-      numericQuestions: numericQuestions.filter((row): row is LocalNumericQuestion => Boolean(row)),
+      choiceQuestions: choiceQuestions.filter(
+        (row): row is LocalChoiceQuestion => Boolean(row),
+      ),
+      trueFalseQuestions: trueFalseQuestions.filter(
+        (row): row is LocalTrueFalseQuestion => Boolean(row),
+      ),
+      shortAnswerQuestions: shortAnswerQuestions.filter(
+        (row): row is LocalShortAnswerQuestion => Boolean(row),
+      ),
+      numericQuestions: numericQuestions.filter(
+        (row): row is LocalNumericQuestion => Boolean(row),
+      ),
       bankTags,
       tags: tags.filter((row): row is LocalTag => Boolean(row)),
     };
   }
 
-  async function readDraft(bankId: string, viewer: User | null): Promise<LocalBankDraft | null> {
+  async function readDraft(
+    bankId: string,
+    viewer: User | null,
+  ): Promise<LocalBankDraft | null> {
     if (!viewer) return null;
 
     const draft = await db.drafts.get(bankId);
@@ -370,7 +415,11 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
   }
 
   /** Replace all cached rows for a bank in one transaction. */
-  async function cacheRows(rows: BankRows, syncedAt: string, clearDraft = false): Promise<void> {
+  async function cacheRows(
+    rows: BankRows,
+    syncedAt: string,
+    clearDraft = false,
+  ): Promise<void> {
     await db.transaction(
       "rw",
       [
@@ -380,7 +429,7 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
         db.questions,
         db.choiceQuestions,
         db.trueFalseQuestions,
-        
+
         db.shortAnswerQuestions,
         db.numericQuestions,
         db.tags,
@@ -393,9 +442,17 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
           .equals(rows.bank.id)
           .primaryKeys()) as string[];
 
-        await db.banks.put({ ...rows.bank, _syncedAt: syncedAt, _dirty: false });
+        await db.banks.put({
+          ...rows.bank,
+          _syncedAt: syncedAt,
+          _dirty: false,
+        });
         await db.tags.bulkPut(
-          rows.tags.map((tag) => ({ ...tag, _syncedAt: syncedAt, _dirty: false })),
+          rows.tags.map((tag) => ({
+            ...tag,
+            _syncedAt: syncedAt,
+            _dirty: false,
+          })),
         );
         await db.bankTags.where("bank_id").equals(rows.bank.id).delete();
         await db.bankTags.bulkPut(
@@ -416,7 +473,11 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
         await db.numericQuestions.bulkDelete(staleIds);
 
         await db.nodes.bulkPut(
-          rows.nodes.map((node) => ({ ...node, _syncedAt: syncedAt, _dirty: false })),
+          rows.nodes.map((node) => ({
+            ...node,
+            _syncedAt: syncedAt,
+            _dirty: false,
+          })),
         );
         await db.folders.bulkPut(
           rows.folders.map((folder) => ({
@@ -533,7 +594,10 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       const questionCountByBank = new Map<string, number>();
       for (const node of nodes) {
         if (node.kind !== "question") continue;
-        questionCountByBank.set(node.bank_id, (questionCountByBank.get(node.bank_id) ?? 0) + 1);
+        questionCountByBank.set(
+          node.bank_id,
+          (questionCountByBank.get(node.bank_id) ?? 0) + 1,
+        );
       }
 
       const summaries = new Map<string, LocalBankSummary>();
@@ -541,7 +605,8 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       for (const draft of drafts) {
         const snapshot = draft.snapshot;
         if (snapshot.schemaVersion !== BANK_DRAFT_SCHEMA_VERSION) continue;
-        if (draft.owner_id !== viewer?.id || snapshot.authorId !== viewer?.id) continue;
+        if (draft.owner_id !== viewer?.id || snapshot.authorId !== viewer?.id)
+          continue;
 
         summaries.set(snapshot.bankId, {
           id: snapshot.bankId,
@@ -558,7 +623,8 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       }
 
       for (const bank of bankRows) {
-        if (summaries.has(bank.id) || !canUseCachedBankRow(bank, viewer)) continue;
+        if (summaries.has(bank.id) || !canUseCachedBankRow(bank, viewer))
+          continue;
 
         summaries.set(bank.id, {
           id: bank.id,
@@ -573,7 +639,9 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
         });
       }
 
-      return [...summaries.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return [...summaries.values()].sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt),
+      );
     },
 
     /**
@@ -784,9 +852,12 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       const userIds = (data ?? []).map((row) => row.user_id);
       if (userIds.length === 0) return [];
 
-      const { data: users, error: usersError } = await supabase.rpc("find_users", {
-        p_user_ids: userIds,
-      });
+      const { data: users, error: usersError } = await supabase.rpc(
+        "find_users",
+        {
+          p_user_ids: userIds,
+        },
+      );
       if (usersError) throw usersError;
       return (users ?? []).map((row) => ({
         id: row.id,
@@ -802,7 +873,10 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
         .schema("qbase")
         .from("bank_shares")
         .upsert(
-          [...new Set(userIds)].map((user_id) => ({ bank_id: bankId, user_id })),
+          [...new Set(userIds)].map((user_id) => ({
+            bank_id: bankId,
+            user_id,
+          })),
           { onConflict: "bank_id,user_id", ignoreDuplicates: true },
         );
 
