@@ -3,8 +3,8 @@ export const THEME_COOKIE = "theta-theme";
 export const MANIFEST_URL = "/manifest.webmanifest";
 
 export const THEME_COLORS = {
-  dark: "#0f1316",
-  light: "#ffffff",
+  dark: "#000000",
+  light: "#000000",
 } as const;
 
 export type ResolvedTheme = keyof typeof THEME_COLORS;
