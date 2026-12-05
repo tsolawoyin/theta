@@ -19,6 +19,7 @@ interface InputBoxProp {
   parseMath?: boolean;
   className?: string;
   editable?: boolean;
+  ariaLabel?: string;
   setIsEditable?: () => void;
   setEditor?: (editor: Editor) => void;
   updater?: (content: string) => void;
@@ -60,6 +61,7 @@ function InputBoxContent({
   parseMath = true,
   className,
   editable = true,
+  ariaLabel,
   setEditor,
   setIsEditable,
   updater,
@@ -75,6 +77,7 @@ function InputBoxContent({
     autoFocus,
     limit,
     editable,
+    ariaLabel,
   );
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { htmlToText } from "@/bank/helpers/exports";
 import type { LocalSessionAttempt } from "@/lib/dexie/db";
 import {
   ChoiceAttempt,
@@ -32,7 +33,8 @@ export function answerHasEvidence(
       return typeof payload.value === "boolean";
     case "short_answer":
       return (
-        typeof payload.text === "string" && payload.text.trim().length > 0
+        typeof payload.text === "string" &&
+        htmlToText(payload.text).trim().length > 0
       );
     case "numeric":
       return typeof payload.value === "number";

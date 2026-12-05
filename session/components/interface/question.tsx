@@ -1,5 +1,6 @@
 "use client";
 
+import { htmlToText } from "@/bank/helpers/exports";
 import {
   Choice,
   Numeric,
@@ -176,7 +177,8 @@ export default function Question({
                 presentedAt,
                 submittedAt: attempt?.submittedAt ?? null,
                 firstAnsweredAt:
-                  attempt?.firstAnsweredAt ?? (text.trim() ? now : null),
+                  attempt?.firstAnsweredAt ??
+                  (htmlToText(text).trim() ? now : null),
                 lastInteractedAt: now,
                 flagged: attempt?.flagged ?? false,
                 text,

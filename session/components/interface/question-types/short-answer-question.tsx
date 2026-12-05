@@ -1,7 +1,8 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { htmlToText } from "@/bank/helpers/exports";
 import { ShortAnswer } from "@/bank/schema/question";
+import InputBox from "@/editor/advanced-input";
 import { cn } from "@/lib/utils";
 import type { ShortAnswerAttempt } from "@/session/schema/attempt";
 
@@ -24,23 +25,32 @@ export default function ShortAnswerQuestion({
   onChange: (text: string) => void;
 }) {
   const showFeedback = feedback?.show ?? false;
+  const currentText = attempt?.text ?? "";
+  const currentPlain = htmlToText(currentText).trim();
 
   return (
     <div className="mt-5">
-      <Input
-        value={attempt?.text ?? ""}
-        onChange={(event) => !locked && onChange(event.target.value)}
-        disabled={locked}
+      <InputBox
+        defaultContent={currentText || null}
+        minHeight={30}
+        showToolbar={false}
+        editable={!locked}
+        ariaLabel={`Your answer for ${question.id}`}
         placeholder="Type your answer"
-        aria-label={`Your answer for ${question.id}`}
+        updater={(html) => {
+          if (locked) return;
+          // Ignore the editor's initial sync (and formatting-only no-ops) so
+          // merely opening a question isn't recorded as an interaction.
+          if (htmlToText(html).trim() === currentPlain) return;
+          onChange(html);
+        }}
         className={cn(
-          "min-h-15 rounded-[18px] border-border bg-card px-4 text-lg font-medium",
-          showFeedback &&
-            feedback?.correct &&
-            "border-success/50 bg-success/5 focus-visible:ring-success/30",
+          "min-h-15 rounded-[18px] border border-border bg-card px-4 py-3 text-lg font-medium transition-colors",
+          !locked && !showFeedback && "focus-within:border-foreground/60",
+          showFeedback && feedback?.correct && "border-success/50 bg-success/5",
           showFeedback &&
             !feedback?.correct &&
-            "border-destructive/50 bg-destructive/5 focus-visible:ring-destructive/30",
+            "border-destructive/50 bg-destructive/5",
         )}
       />
     </div>

@@ -30,6 +30,7 @@ export default function useEditorInt(
   autoFocus?: boolean,
   limit?: number,
   editable?: boolean,
+  ariaLabel?: string,
   reset?: boolean,
 ) {
   const [content, setContent] = useState(defaultContent);
@@ -91,6 +92,7 @@ export default function useEditorInt(
 
     editorProps: {
       attributes: {
+        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
         style: `min-height: ${minHeight}px`,
         // Keep the virtual keyboard's autocorrect/suggestion strip away from
         // the contenteditable. When it spell-checks the last word it
