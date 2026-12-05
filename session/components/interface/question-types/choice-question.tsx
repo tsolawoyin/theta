@@ -149,7 +149,7 @@ export default function ChoiceQuestion({
               <RadioGroupItem
                 id={`${question.id}-option-${canonicalIndex}`}
                 value={String(canonicalIndex)}
-                className="sr-only"
+                className="sr-only absolute"
               />,
             ),
           )}
@@ -176,7 +176,7 @@ export default function ChoiceQuestion({
                   else next.delete(canonicalIndex);
                   onChange([...next].sort((a, b) => a - b));
                 }}
-                className="sr-only"
+                className="sr-only absolute"
               />,
             );
           })}

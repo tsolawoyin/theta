@@ -33,7 +33,7 @@ export default function Navigation({
   return (
     <nav
       aria-label="Question navigation"
-      className="mt-auto flex items-center gap-2.5 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="mt-auto flex shrink-0 items-center gap-2.5 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <Button
         type="button"

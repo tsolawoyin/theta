@@ -27,7 +27,7 @@ export default function ExamTabs({
       role="tablist"
       aria-label="Exams"
       className={cn(
-        "flex gap-1 overflow-x-auto rounded-2xl bg-muted/40 p-1",
+        "scrollbar-none flex gap-1 overflow-x-auto rounded-2xl bg-muted/40 p-1",
         className,
       )}
     >

@@ -73,7 +73,11 @@ export default function TrueFalseQuestion({
                 "border-border opacity-[0.55]",
             )}
           >
-            <RadioGroupItem id={id} value={answer.value} className="sr-only" />
+            <RadioGroupItem
+              id={id}
+              value={answer.value}
+              className="sr-only absolute"
+            />
             <span
               aria-hidden="true"
               className={cn(

@@ -38,9 +38,6 @@ export default function SessionUI() {
     upsertAttempt,
     setSessionAttempts,
     questionShuffles,
-    status: syncStatus,
-    error: syncError,
-    lastSyncedAt,
     flush: flushSync,
   } = useSession();
   const { user } = useAuth();
@@ -264,42 +261,17 @@ export default function SessionUI() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col bg-background px-5 pt-3 pb-3">
+    <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col overflow-hidden bg-background px-5 pt-3 pb-3">
       <SessionHeader session={session} onSubmit={handleSubmit} />
-
-      <div className="flex min-h-4 items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span title={syncError ?? undefined}>
-          {syncStatus === "syncing"
-            ? "Saving to cloud..."
-            : syncStatus === "synced"
-              ? lastSyncedAt
-                ? `Synced to cloud · ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                : "Synced to cloud"
-              : syncStatus === "error"
-                ? "Cloud sync failed"
-                : "Saved locally"}
-        </span>
-        {syncStatus === "error" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => void flushSync()}
-          >
-            Retry
-          </Button>
-        )}
-      </div>
 
       <ExamTabs
         exams={exams}
         activeId={session.currentExamId}
         onSelect={(examId) => setSession(session.goToExam(examId))}
-        className="mt-3"
+        className="mt-3 shrink-0"
       />
 
-      <div className="mt-5 flex items-center justify-between gap-3">
+      <div className="mt-5 flex shrink-0 items-center justify-between gap-3">
         <p className="text-sm font-bold text-muted-foreground">
           {exam.name} · Question {questionNumber} of {exam.questionIds.length}
         </p>
@@ -386,7 +358,7 @@ export default function SessionUI() {
         </Button>
       </div>
 
-      <div className="mt-1.5 min-h-0 flex-1 overflow-y-auto pb-2">
+      <div className="scrollbar-none mt-1.5 min-h-0 flex-1 overflow-y-auto pb-2">
         <Question
           question={currentQuestion}
           attempt={attempt}

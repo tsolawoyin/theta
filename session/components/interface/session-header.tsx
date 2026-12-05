@@ -20,7 +20,7 @@ export default function SessionHeader({
   const showTimer = session.mode === "exam" && session.durationSeconds !== null;
 
   return (
-    <header className="flex flex-col gap-2.5">
+    <header className="flex shrink-0 flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {showTimer ? (
