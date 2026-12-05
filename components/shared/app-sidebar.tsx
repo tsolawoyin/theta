@@ -28,9 +28,14 @@ const navItems: NavItem[] = [
     isActive: (pathname) => pathname === "/",
   },
   {
-    title: "New session",
-    url: "/session/new",
-    isActive: (pathname) => pathname === "/session/new",
+    title: "My banks",
+    url: "/banks",
+    isActive: (pathname) => pathname === "/banks",
+  },
+  {
+    title: "Browse",
+    url: "/banks/browse",
+    isActive: (pathname) => pathname === "/banks/browse",
   },
 ];
 
