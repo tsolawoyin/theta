@@ -43,6 +43,15 @@ export function htmlToText(html: string | null | undefined): string {
 }
 
 /**
+ * Normalize a short-answer string for comparison. Acceptable answers are
+ * stored as rich-text HTML while students type plain text, so both sides go
+ * through the same HTML-to-text + whitespace/case normalization.
+ */
+export function normalizeAnswer(value: string | null | undefined): string {
+  return htmlToText(value).trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+/**
  * "any" choice questions are select-all questions. The app supplies the
  * instruction from selectionMode so stems (and AI output) don't have to repeat
  * it. Older or manually written stems that already say it are left alone.

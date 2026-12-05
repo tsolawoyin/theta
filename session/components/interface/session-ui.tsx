@@ -261,7 +261,7 @@ export default function SessionUI() {
   };
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col overflow-hidden bg-background px-5 pt-3 pb-3">
+    <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col overflow-hidden bg-background px-5 pt-3">
       <SessionHeader session={session} onSubmit={handleSubmit} />
 
       <ExamTabs

@@ -6,16 +6,11 @@ import { Check, Plus, RotateCcw, Trash2, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { htmlToText } from "@/bank/helpers/exports";
+import { normalizeAnswer } from "@/bank/helpers/exports";
 import type { QuestionStudyProps } from "@/bank/question-types/study-registry";
 import { ShortAnswer } from "@/bank/schema/question";
 import MathContent from "@/editor/render-math";
 import { cn } from "@/lib/utils";
-
-/** Normalize for comparison: strip HTML, trim, collapse whitespace, lowercase. */
-function normalizeAnswer(value: string): string {
-  return htmlToText(value).trim().replace(/\s+/g, " ").toLocaleLowerCase();
-}
 
 export default function ShortAnswerStudy({ question, editMode, onPatch }: QuestionStudyProps) {
   const [draft, setDraft] = useState("");

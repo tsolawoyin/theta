@@ -1,3 +1,4 @@
+import { normalizeAnswer } from "@/bank/helpers/exports";
 import { Choice, Numeric, ShortAnswer, TrueFalse, type Question } from "@/bank/schema/question";
 import type { SessionAttempt } from "@/session/schema/attempt";
 
@@ -23,10 +24,10 @@ export function gradeAttempt(question: Question, attempt: SessionAttempt): Grade
   }
 
   if (question instanceof ShortAnswer && attempt.questionType === "short_answer") {
-    const answer = attempt.text.trim().toLowerCase();
+    const answer = normalizeAnswer(attempt.text);
     if (!answer) return { correct: false, label: "Incorrect" };
     const correct = question.acceptableAnswers.some(
-      (candidate) => candidate.trim().toLowerCase() === answer,
+      (candidate) => normalizeAnswer(candidate) === answer,
     );
     return { correct, label: correct ? "Correct" : "Incorrect" };
   }
