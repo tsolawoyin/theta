@@ -47,6 +47,7 @@ export function useUpdateSearchParams() {
       } else {
         window.history.pushState(null, "", newUrl);
       }
+      window.dispatchEvent(new Event("locationchange"));
 
       if (scroll) {
         window.scrollTo(0, 0);

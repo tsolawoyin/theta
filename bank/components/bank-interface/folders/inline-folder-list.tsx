@@ -25,6 +25,8 @@ export default function InlineFolderList() {
     setCurrentFolder,
     isOwner,
     editMode,
+    isLazyMode,
+    lazyItems,
   } = useActiveBank();
   const { setParams } = useUpdateSearchParams();
 
@@ -35,7 +37,7 @@ export default function InlineFolderList() {
   const [deleteTarget, setDeleteTarget] = useState<Folder | null>(null);
 
   const nodes = currentFolder ? currentFolder.nodes : bank.nodes;
-  const folders = getChildrenSorted(nodes).filter(isFolder);
+  const folders = (isLazyMode ? lazyItems : getChildrenSorted(nodes)).filter(isFolder);
 
   if (folders.length === 0) return null;
 
@@ -58,7 +60,7 @@ export default function InlineFolderList() {
 
       <div className="border-t border-border">
         {folders.map((folder) => {
-          const count = getAllQuestionsInContainer(folder).length;
+          const count = isLazyMode ? null : getAllQuestionsInContainer(folder).length;
           return (
             <div
               key={folder.id}
@@ -73,9 +75,11 @@ export default function InlineFolderList() {
                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground transition-colors group-hover:text-primary">
                   {folder.title}
                 </span>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                  {count} {count === 1 ? "question" : "questions"}
-                </span>
+                {count !== null && (
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                    {count} {count === 1 ? "question" : "questions"}
+                  </span>
+                )}
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" />
               </button>
 

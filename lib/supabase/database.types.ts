@@ -397,6 +397,17 @@ export type Database = {
     };
     Functions: {
       can_read_bank: { Args: { p_bank_id: string }; Returns: boolean };
+      get_bank_node_path: {
+        Args: { p_bank_id: string; p_node_id: string };
+        Returns: {
+          folder_title: string;
+          id: string;
+          kind: Database["qbase"]["Enums"]["bank_node_kind"];
+          parent_id: string;
+          rank: string;
+        }[];
+      };
+      load_bank: { Args: { p_bank_id: string }; Returns: Json };
       save_bank: {
         Args: {
           p_bank_id: string;
@@ -439,7 +450,7 @@ export type Database = {
     Tables: {
       attempts: {
         Row: {
-          answer: Json;
+          answer: NonNullable<Json>;
           created_at: string;
           exam_id: string;
           first_answered_at: string | null;
@@ -457,8 +468,9 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
-          answer?: Json;
+          answer?: NonNullable<Json>;
           created_at?: string;
           exam_id: string;
           first_answered_at?: string | null;
@@ -477,7 +489,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
-          answer?: Json;
+          answer?: NonNullable<Json>;
           created_at?: string;
           exam_id?: string;
           first_answered_at?: string | null;
@@ -510,13 +522,6 @@ export type Database = {
             referencedRelation: "sessions";
             referencedColumns: ["id"];
           },
-          {
-            foreignKeyName: "attempts_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
         ];
       };
       session_exams: {
@@ -530,6 +535,7 @@ export type Database = {
           session_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           current_question_id?: string | null;
@@ -572,6 +578,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           current_exam_id?: string | null;
@@ -594,15 +601,7 @@ export type Database = {
           updated_at?: string;
           user_id?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "sessions_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
     };
     Views: {

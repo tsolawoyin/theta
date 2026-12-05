@@ -9,7 +9,7 @@ Preview then apply it locally
 Then regenerate supabase types
 > npx supabase gen types typescript\
    --local \
-   --schema public,qbase \
+   --schema public,qbase,session \
    > lib/supabase/database.types.ts
 
 > npx oxfmt lib/supabase/database.types.ts

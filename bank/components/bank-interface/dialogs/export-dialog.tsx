@@ -85,7 +85,7 @@ export default function ExportDialog({
     window.open(`/bank/${bank.id}/print?${params}`, "_blank", "noopener");
   };
 
-  if (!bank) return null;
+  if (!bank || !isOwner) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

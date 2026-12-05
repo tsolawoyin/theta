@@ -74,7 +74,7 @@ export default function PrintView({
   answers: boolean;
   autoPrint: boolean;
 }) {
-  const { bank, loading, error } = useBank();
+  const { bank, loading, error, isOwner } = useBank();
   const printed = useRef(false);
 
   useEffect(() => {
@@ -100,6 +100,19 @@ export default function PrintView({
         <p className="text-[15px] text-muted-foreground">
           {error ?? "This bank isn't available. It may be private or deleted."}
         </p>
+      </main>
+    );
+  }
+
+  if (!isOwner) {
+    return (
+      <main className="mx-auto max-w-[820px] px-6 py-16 text-center">
+        <p className="text-[15px] text-muted-foreground">
+          Export/print is available to the bank owner for now.
+        </p>
+        <Link href={`/bank/${id}`} className="mt-4 inline-block text-[14px] text-primary underline">
+          Back to bank
+        </Link>
       </main>
     );
   }

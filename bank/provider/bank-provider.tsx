@@ -16,13 +16,19 @@ import { useSearchParams } from "next/navigation";
 import Bank from "../schema/bank";
 import Folder from "../schema/folder";
 import { Question } from "../schema/question";
+import type Node from "../schema/node";
 import { NodeId } from "../schema/node";
+import type { Root } from "../schema/constant";
+import User from "@/user/schema/user";
 import { useLoadedBank } from "../hooks/use-bank";
+import { useLazyBank } from "../hooks/use-lazy-bank";
 import { useApp } from "@/app/provider/app-provider";
 import { useAuth } from "@/user/provider/user-provider";
 import { createBankRepository } from "../repository/bank-repository";
+import type { BankMeta } from "../repository/bank-repository";
 import { findFolder } from "../helpers/container";
 import QuestionEditorScreen from "../components/bank-interface/questions/question-editor-screen";
+import type { BankNodePathItem } from "../repository/bank-repository";
 
 // Keep enough snapshots to comfortably undo a session's worth of edits without
 // holding on to every intermediate keystroke forever. Snapshots are shallow:
@@ -81,6 +87,9 @@ interface BankContextValue {
   removeLocalBank: () => Promise<boolean>;
   /** Permanently delete the bank on Supabase and clear its local copy. */
   deleteBank: () => Promise<boolean>;
+  /** Explicitly download the full bank into local Dexie cache. */
+  downloadBank: () => Promise<Bank | null>;
+  downloading: boolean;
   removingLocal: boolean;
   deleting: boolean;
   saving: boolean;
@@ -89,6 +98,16 @@ interface BankContextValue {
   hasLocalDraft: boolean;
   draftSavedAt: string | null;
   saveError: string | null;
+  /** Lazy folder contents for the current folder (GitHub-style loading). */
+  lazyItems: Node[];
+  lazyFolderLoading: boolean;
+  lazyLoadingMore: boolean;
+  lazyNextCursor: string | null;
+  loadMoreLazy: () => Promise<void>;
+  lazyPath: BankNodePathItem[];
+  lazyMeta: BankMeta | null;
+  lazyMetaLoading: boolean;
+  isLazyMode: boolean;
 }
 
 const BankCtx = createContext<BankContextValue | null>(null);
@@ -111,21 +130,91 @@ export default function BankProvider({
     () => createBankRepository(supabase, db),
     [supabase, db],
   );
+  const [folderId, setFolderId] = useState<string | null>(() => searchParams.get("f"));
+
+  useEffect(() => {
+    setFolderId(searchParams.get("f"));
+  }, [searchParams]);
+
+  useEffect(() => {
+    const sync = () => {
+      setFolderId(new URLSearchParams(window.location.search).get("f"));
+    };
+    window.addEventListener("popstate", sync);
+    window.addEventListener("locationchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("locationchange", sync);
+    };
+  }, []);
+
+  const lazy = useLazyBank(bankId, folderId);
+
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => {
+    if (!bankId) {
+      setHasDraft(false);
+      return;
+    }
+    let active = true;
+    void db.drafts.get(bankId).then((draft) => {
+      if (active) setHasDraft(Boolean(draft));
+    });
+    return () => {
+      active = false;
+    };
+  }, [bankId, db]);
+
+  // Bridge: owners/drafts keep the full in-memory bank (editing/publish needs it).
+  // Non-owners use lazy folder loading only.
+  const isOwnerFromMeta = Boolean(
+    lazy.meta?.bank && user && lazy.meta.bank.author_id === user.id,
+  );
+  const enableFullLoad = isOwnerFromMeta || hasDraft;
+
   const {
     bank: loadedBank,
-    loading,
-    error,
+    loading: fullLoading,
+    error: fullError,
     refresh,
     source: loadedSource,
     draftSavedAt: loadedDraftSavedAt,
-  } = useLoadedBank(bankId);
+  } = useLoadedBank(bankId, { enabled: enableFullLoad });
+
+  const lazyShellBank = useMemo(() => {
+    if (enableFullLoad || !lazy.meta) return null;
+    const m = lazy.meta;
+    const root: Root = new Map();
+    for (const node of lazy.items) {
+      root.set(node.id, node);
+    }
+    return new Bank({
+      id: m.bank.id,
+      title: m.bank.title,
+      description: m.bank.description,
+      tags: m.tags.map((tag) => ({ id: tag.id, name: tag.name, slug: tag.slug })),
+      visibility: m.bank.visibility,
+      revision: m.bank.revision,
+      isModified: false,
+      author:
+        user?.id === m.bank.author_id
+          ? user
+          : new User({ id: m.bank.author_id, email: "", username: "theta user" }),
+      nodes: root,
+      createdAt: new Date(m.bank.created_at),
+      updatedAt: new Date(m.bank.updated_at),
+    });
+  }, [enableFullLoad, lazy.items, lazy.meta, user]);
+
+  const loading = enableFullLoad ? fullLoading : lazy.metaLoading;
+  const error = enableFullLoad ? fullError : (lazy.metaError ?? lazy.folderError);
 
   const [history, setHistory] = useState<BankHistory>(() => ({
     past: [],
     present: loadedBank,
     future: [],
   }));
-  const bank = history.present;
+  const bank = enableFullLoad ? history.present : lazyShellBank;
   const bankTitle = bank?.title?.trim();
 
   // Local drafts and caches never reach the server, so keep the tab title in
@@ -197,6 +286,7 @@ export default function BankProvider({
   const [publishing, setPublishing] = useState(false);
   const [removingLocal, setRemovingLocal] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // Once a destructive action starts, stop mirroring the current edit into a
   // fresh draft while the local cleanup and navigation are in flight.
@@ -277,12 +367,12 @@ export default function BankProvider({
   const lastFolderParam = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (!bank) return;
-    const f = searchParams.get("f");
+    const f = folderId;
     if (lastFolderParam.current === f) return;
     lastFolderParam.current = f;
 
     setCurrentFolder(f ? findFolder(bank.nodes, f) : null);
-  }, [bank, searchParams]);
+  }, [bank, folderId]);
 
   // Keep the selected folder object in sync with an edited/reloaded bank.
   useEffect(() => {
@@ -422,6 +512,22 @@ export default function BankProvider({
     }
   }, [bankId, repository, user]);
 
+  const downloadBank = useCallback(async (): Promise<Bank | null> => {
+    if (!bankId) return null;
+    setDownloading(true);
+    setSaveError(null);
+    try {
+      const downloaded = await repository.downloadBank(bankId, user);
+      if (downloaded && enableFullLoad) replaceBank(downloaded);
+      return downloaded;
+    } catch (cause) {
+      setSaveError(saveErrorMessage(cause));
+      return null;
+    } finally {
+      setDownloading(false);
+    }
+  }, [bankId, enableFullLoad, replaceBank, repository, user]);
+
   // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z (or Ctrl+Y) undo/redo bank changes. Text
   // inputs and the rich-text editor keep their own native undo, so skip them.
   useEffect(() => {
@@ -480,6 +586,8 @@ export default function BankProvider({
       publish,
       removeLocalBank,
       deleteBank,
+      downloadBank,
+      downloading,
       removingLocal,
       deleting,
       saving,
@@ -488,6 +596,15 @@ export default function BankProvider({
       hasLocalDraft,
       draftSavedAt,
       saveError,
+      lazyItems: lazy.items,
+      lazyFolderLoading: lazy.folderLoading,
+      lazyLoadingMore: lazy.loadingMore,
+      lazyNextCursor: lazy.nextCursor,
+      loadMoreLazy: lazy.loadMore,
+      lazyPath: lazy.path,
+      lazyMeta: lazy.meta,
+      lazyMetaLoading: lazy.metaLoading,
+      isLazyMode: !enableFullLoad,
     }),
     [
       bank,
@@ -510,6 +627,8 @@ export default function BankProvider({
       publish,
       removeLocalBank,
       deleteBank,
+      downloadBank,
+      downloading,
       removingLocal,
       deleting,
       saving,
@@ -518,6 +637,15 @@ export default function BankProvider({
       hasLocalDraft,
       draftSavedAt,
       saveError,
+      lazy.items,
+      lazy.folderLoading,
+      lazy.loadingMore,
+      lazy.nextCursor,
+      lazy.loadMore,
+      lazy.path,
+      lazy.meta,
+      lazy.metaLoading,
+      enableFullLoad,
     ],
   );
 

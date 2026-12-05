@@ -2,6 +2,7 @@
 
 import { useState, type ComponentType, type ReactNode } from "react";
 import {
+  ArrowDownToLine,
   ChevronRight,
   CloudUpload,
   Download,
@@ -105,6 +106,8 @@ export default function BankOptionsSheet({
     redo,
     publish,
     publishing,
+    downloadBank,
+    downloading,
   } = useActiveBank();
   const { setParams } = useUpdateSearchParams();
   const router = useRouter();
@@ -112,7 +115,6 @@ export default function BankOptionsSheet({
 
   if (!bank) return null;
 
-  const questionCount = countQuestionInContainer(bank.nodes);
   const status = bank.isModified
     ? hasLocalDraft
       ? "Draft saved"
@@ -135,6 +137,12 @@ export default function BankOptionsSheet({
     const published = await publish();
     if (published) toast.success("Bank published");
     else toast.error("Could not publish the bank");
+  };
+
+  const handleDownload = async () => {
+    const downloaded = await downloadBank();
+    if (downloaded) toast.success("Bank saved offline");
+    else toast.error("Could not save bank offline");
   };
 
   return (
@@ -169,10 +177,6 @@ export default function BankOptionsSheet({
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
                 <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider">
                   {VISIBILITY_LABELS[bank.visibility]}
-                </span>
-                <span>
-                  {questionCount}{" "}
-                  {questionCount === 1 ? "question" : "questions"}
                 </span>
                 <span>Updated {timeAgo(bank.updatedAt)}</span>
                 {isOwner && (
@@ -287,12 +291,23 @@ export default function BankOptionsSheet({
               <p className="px-3 pb-1 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                 Share &amp; export
               </p>
-              <OptionRow
-                icon={Download}
-                title="Export"
-                hint="Download a printable copy"
-                onClick={() => closeAndRun(onExport)}
-              />
+              {isOwner && (
+                <OptionRow
+                  icon={ArrowDownToLine}
+                  title={downloading ? "Saving offline…" : "Save offline"}
+                  hint="Download all questions to this device"
+                  disabled={downloading}
+                  onClick={() => void handleDownload()}
+                />
+              )}
+              {isOwner && (
+                <OptionRow
+                  icon={Download}
+                  title="Export"
+                  hint="Download a printable copy"
+                  onClick={() => closeAndRun(onExport)}
+                />
+              )}
               {(isOwner || bank.visibility === "public") && (
                 <OptionRow
                   icon={Share2Icon}

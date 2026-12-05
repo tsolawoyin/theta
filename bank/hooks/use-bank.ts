@@ -12,7 +12,8 @@ import { useAuth } from "@/user/provider/user-provider";
  * over both the Dexie cache and Supabase, so a background refresh can never
  * clobber unpublished work.
  */
-export function useLoadedBank(bankId: string | null) {
+export function useLoadedBank(bankId: string | null, options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const { supabase, db } = useApp();
   const { user, loading: authLoading } = useAuth();
   const repository = useMemo(
@@ -41,6 +42,10 @@ export function useLoadedBank(bankId: string | null) {
   }, [bankId, repository, user]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     // Auth starts as null even when a session exists. Don't decide the bank is
     // unavailable until the session check has finished.
     if (authLoading) {
@@ -94,7 +99,7 @@ export function useLoadedBank(bankId: string | null) {
     return () => {
       active = false;
     };
-  }, [authLoading, bankId, repository, user]);
+  }, [authLoading, bankId, enabled, repository, user]);
 
   return {
     bank,

@@ -99,6 +99,50 @@ export interface SharedBankSummary {
   updatedAt: string;
 }
 
+/** Bank metadata without nodes, for lazy-loading the bank shell. */
+export interface BankMeta {
+  bank: BankRow;
+  tags: TagRow[];
+  bankTags: BankTagRow[];
+}
+
+/** One folder level item as returned by lazy folder listing. */
+export type FolderChild =
+  | {
+      kind: "folder";
+      node: BankNodeRow;
+      folder: FolderRow;
+    }
+  | {
+      kind: "question";
+      node: BankNodeRow;
+      question: QuestionRow;
+      choice: ChoiceQuestionRow | null;
+      trueFalse: TrueFalseQuestionRow | null;
+      shortAnswer: ShortAnswerQuestionRow | null;
+      numeric: NumericQuestionRow | null;
+    };
+
+export interface FolderChildrenPage {
+  items: FolderChild[];
+  /** Opaque cursor for the next page, or null when there are no more items. */
+  nextCursor: string | null;
+}
+
+/** Ancestor path item for breadcrumb resolution (root -> ... -> node). */
+export interface BankNodePathItem {
+  id: string;
+  parent_id: string | null;
+  rank: string;
+  kind: BankNodeRow["kind"];
+  folder_title: string | null;
+}
+
+export interface BankQuestionSearchResult {
+  node: BankNodeRow;
+  question: QuestionRow;
+}
+
 /**
  * The bank row owns the author identity, not the viewer. When the viewer is
  * not the author (or is signed out), RLS may hide their profile, so we use the
@@ -114,8 +158,10 @@ function authorForBank(rows: BankRows, viewer: User | null): User {
 }
 
 /** Only the author keeps a local cache. Viewers always read from the server. */
-function canUseCachedBankRow(bank: BankRow, viewer: User | null): boolean {
-  return Boolean(viewer && bank.author_id === viewer.id);
+function canUseCachedBankRow(_bank: BankRow, viewer: User | null): boolean {
+  // Any logged-in viewer can use a locally cached/downloaded bank.
+  // (Explicit save is the only way non-author banks get cached now.)
+  return Boolean(viewer);
 }
 
 function canUseCachedBank(rows: BankRows, viewer: User | null): boolean {
@@ -808,6 +854,20 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       return toBank(rows, viewer);
     },
 
+    /**
+     * Explicit full download for offline use. Fetches all nodes and caches
+     * them in Dexie.
+     */
+    async downloadBank(bankId: string, viewer: User | null): Promise<Bank | null> {
+      const rows = await fetchRows(bankId);
+      if (!rows) return null;
+
+      if (viewer) {
+        await cacheRows(rows, new Date().toISOString());
+      }
+      return toBank(rows, viewer);
+    },
+
     /** All known tags, for form suggestions and autocomplete. */
     async listTags(): Promise<TagRef[]> {
       const { data, error } = await supabase
@@ -927,6 +987,232 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
         authorId: row.author_id,
         updatedAt: row.updated_at,
       }));
+    },
+
+    /** Bank metadata (bank row + tags) without loading nodes. */
+    async getBankMeta(bankId: string): Promise<BankMeta | null> {
+      const { data: bank, error: bankError } = await supabase
+        .schema("qbase")
+        .from("banks")
+        .select("*")
+        .eq("id", bankId)
+        .maybeSingle();
+
+      if (bankError) throw bankError;
+      if (!bank) return null;
+
+      const { data: bankTags, error: bankTagsError } = await supabase
+        .schema("qbase")
+        .from("bank_tags")
+        .select("*")
+        .eq("bank_id", bankId);
+
+      if (bankTagsError) throw bankTagsError;
+
+      const tagIds = (bankTags ?? []).map((row) => row.tag_id);
+      const tags = await fetchInChunks<TagRow>(tagIds, (ids) =>
+        supabase.schema("qbase").from("tags").select("*").in("id", ids),
+      );
+
+      return {
+        bank,
+        tags,
+        bankTags: bankTags ?? [],
+      };
+    },
+
+    /**
+     * Lists direct children of a folder (or bank root when parentId is null).
+     * Loads only this level's nodes + subtype rows. Use `nextCursor` to fetch more.
+     */
+    async listFolderChildren(params: {
+      bankId: string;
+      parentId: string | null;
+      limit?: number;
+      cursor?: string | null;
+    }): Promise<FolderChildrenPage> {
+      const limit = Math.max(1, Math.min(params.limit ?? 50, 200));
+      const offset = Math.max(0, Number(params.cursor ?? "0") || 0);
+
+      let query = supabase
+        .schema("qbase")
+        .from("bank_nodes")
+        .select("*")
+        .eq("bank_id", params.bankId)
+        .order("rank", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + limit);
+
+      query =
+        params.parentId === null
+          ? query.is("parent_id", null)
+          : query.eq("parent_id", params.parentId);
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const rows = data ?? [];
+      const hasMore = rows.length > limit;
+      const pageNodes = hasMore ? rows.slice(0, limit) : rows;
+      const nextCursor = hasMore ? String(offset + pageNodes.length) : null;
+
+      const nodeIds = pageNodes.map((node) => node.id);
+      const folderIds = pageNodes
+        .filter((node) => node.kind === "folder")
+        .map((node) => node.id);
+      const questionIds = pageNodes
+        .filter((node) => node.kind === "question")
+        .map((node) => node.id);
+
+      const [
+        folders,
+        questions,
+        choiceQuestions,
+        trueFalseQuestions,
+        shortAnswerQuestions,
+        numericQuestions,
+      ] = await Promise.all([
+        fetchInChunks<FolderRow>(folderIds, (ids) =>
+          supabase.schema("qbase").from("folders").select("*").in("node_id", ids),
+        ),
+        fetchInChunks<QuestionRow>(questionIds, (ids) =>
+          supabase
+            .schema("qbase")
+            .from("questions")
+            .select("*")
+            .in("node_id", ids),
+        ),
+        fetchInChunks<ChoiceQuestionRow>(questionIds, (ids) =>
+          supabase
+            .schema("qbase")
+            .from("choice_questions")
+            .select("*")
+            .in("question_id", ids),
+        ),
+        fetchInChunks<TrueFalseQuestionRow>(questionIds, (ids) =>
+          supabase
+            .schema("qbase")
+            .from("true_false_questions")
+            .select("*")
+            .in("question_id", ids),
+        ),
+        fetchInChunks<ShortAnswerQuestionRow>(questionIds, (ids) =>
+          supabase
+            .schema("qbase")
+            .from("short_answer_questions")
+            .select("*")
+            .in("question_id", ids),
+        ),
+        fetchInChunks<NumericQuestionRow>(questionIds, (ids) =>
+          supabase
+            .schema("qbase")
+            .from("numeric_questions")
+            .select("*")
+            .in("question_id", ids),
+        ),
+      ]);
+
+      const folderById = new Map(folders.map((row) => [row.node_id, row]));
+      const questionById = new Map(questions.map((row) => [row.node_id, row]));
+      const choiceById = new Map(
+        choiceQuestions.map((row) => [row.question_id, row]),
+      );
+      const trueFalseById = new Map(
+        trueFalseQuestions.map((row) => [row.question_id, row]),
+      );
+      const shortAnswerById = new Map(
+        shortAnswerQuestions.map((row) => [row.question_id, row]),
+      );
+      const numericById = new Map(
+        numericQuestions.map((row) => [row.question_id, row]),
+      );
+
+      const items: FolderChild[] = [];
+      for (const node of pageNodes) {
+        if (node.kind === "folder") {
+          const folder = folderById.get(node.id);
+          if (!folder) continue;
+          items.push({ kind: "folder", node, folder });
+          continue;
+        }
+
+        const question = questionById.get(node.id);
+        if (!question) continue;
+        items.push({
+          kind: "question",
+          node,
+          question,
+          choice: choiceById.get(node.id) ?? null,
+          trueFalse: trueFalseById.get(node.id) ?? null,
+          shortAnswer: shortAnswerById.get(node.id) ?? null,
+          numeric: numericById.get(node.id) ?? null,
+        });
+      }
+
+      return { items, nextCursor };
+    },
+
+    /**
+     * Resolves the ancestor path from root to a node (inclusive). Used for
+     * breadcrumbs when deep-linking into a folder without loading the whole bank.
+     */
+    async getFolderPath(
+      bankId: string,
+      nodeId: string,
+    ): Promise<BankNodePathItem[]> {
+      const { data, error } = await supabase
+        .schema("qbase")
+        .rpc("get_bank_node_path", {
+          p_bank_id: bankId,
+          p_node_id: nodeId,
+        });
+
+      if (error) throw error;
+
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        parent_id: row.parent_id,
+        rank: row.rank,
+        kind: row.kind,
+        folder_title: row.folder_title,
+      }));
+    },
+
+    /** Server-side question search within a bank (body text match). */
+    async searchQuestions(params: {
+      bankId: string;
+      query: string;
+      limit?: number;
+    }): Promise<BankQuestionSearchResult[]> {
+      const needle = params.query.trim();
+      if (!needle) return [];
+      const limit = Math.max(1, Math.min(params.limit ?? 30, 100));
+      const safe = needle.replace(/[,%()_]/g, (m) => `\\${m}`);
+
+      const { data, error } = await supabase
+        .schema("qbase")
+        .from("questions")
+        .select(
+          "node_id, type, body, explanation, bank_nodes!inner(id, bank_id, parent_id, rank, kind, created_at, updated_at)",
+        )
+        .eq("bank_nodes.bank_id", params.bankId)
+        .ilike("body", `%${safe}%`)
+        .limit(limit);
+
+      if (error) throw error;
+
+      return (data ?? []).map((row: any) => {
+        const node = row.bank_nodes as BankNodeRow;
+        return {
+          node,
+          question: {
+            node_id: row.node_id,
+            type: row.type,
+            body: row.body,
+            explanation: row.explanation,
+          } as QuestionRow,
+        };
+      });
     },
   };
 }

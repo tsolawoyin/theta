@@ -12,7 +12,7 @@ import {
 import { isFolder, isQuestion, collectFolderPath } from "@/bank/helpers/container";
 import RenderQuestions from "../questions/question";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Folder from "@/bank/schema/folder";
 import DeleteQuestionsDialog from "../dialogs/delete-container-questions-dialog";
 import ShareDialog from "../dialogs/share-dialog";
@@ -58,11 +58,26 @@ const EditorHeader = () => {
     setCurrentFolder,
     setCurrentEditingQuestion,
     setOpenEditor,
+    isLazyMode,
+    lazyPath,
   } = useActiveBank();
   const router = useRouter();
   const { setParams } = useUpdateSearchParams();
 
-  const path = collectFolderPath(bank.nodes, currentFolder);
+  const path = isLazyMode
+    ? lazyPath
+        .filter((item) => item.kind === "folder")
+        .map((item) =>
+          new Folder({
+            id: item.id,
+            bankId: bank?.id ?? "",
+            parentId: item.parent_id ?? undefined,
+            rank: item.rank,
+            title: item.folder_title ?? "Folder",
+            nodes: new Map(),
+          }),
+        )
+    : collectFolderPath(bank.nodes, currentFolder);
 
   const goToFolder = (folder: Folder | null) => {
     if ((folder?.id ?? null) === (currentFolder?.id ?? null)) return;
@@ -157,7 +172,11 @@ const EditorHeader = () => {
             ))}
           </nav>
           <h1 className="mt-0.5 truncate text-[20px] font-semibold leading-tight tracking-tight sm:text-[22px]">
-            {currentFolder ? currentFolder.title : bank.title}
+            {currentFolder
+              ? currentFolder.title
+              : isLazyMode && path.length > 0
+                ? path[path.length - 1]?.title ?? bank.title
+                : bank.title}
           </h1>
         </div>
 
@@ -215,13 +234,52 @@ const PreviewHint = () => (
 );
 
 const PanelContent = ({ onDeleteAll }: { onDeleteAll: () => void }) => {
-  const { bank, currentFolder, editMode } = useActiveBank();
+  const {
+    bank,
+    currentFolder,
+    editMode,
+    isLazyMode,
+    lazyItems,
+    lazyFolderLoading,
+    lazyLoadingMore,
+    lazyNextCursor,
+    loadMoreLazy,
+  } = useActiveBank();
 
   const containerNodes = currentFolder ? currentFolder.nodes : bank.nodes;
-  const hasFolders = Array.from(containerNodes.values()).some(isFolder);
-  const questions = Array.from(containerNodes.values())
+  const sourceNodes = isLazyMode ? lazyItems : Array.from(containerNodes.values());
+  const hasFolders = sourceNodes.some(isFolder);
+  const questions = sourceNodes
     .filter((child) => isQuestion(child))
     .sort((a, b) => a.rank.localeCompare(b.rank));
+
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isLazyMode || !lazyNextCursor || lazyLoadingMore) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMoreLazy();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isLazyMode, lazyLoadingMore, lazyNextCursor, loadMoreLazy]);
+
+  if (isLazyMode && lazyFolderLoading && lazyItems.length === 0) {
+    return (
+      <div className="space-y-3 py-4" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-12 animate-pulse rounded-lg bg-muted/20" />
+        ))}
+      </div>
+    );
+  }
 
   if (!hasFolders && questions.length === 0) {
     return <EmptyBankState />;
@@ -257,6 +315,20 @@ const PanelContent = ({ onDeleteAll }: { onDeleteAll: () => void }) => {
             <RenderQuestions questions={questions} />
           </div>
         </section>
+      )}
+
+      {isLazyMode && lazyNextCursor && (
+        <div ref={sentinelRef} className="py-4" aria-hidden={!lazyLoadingMore}>
+          {lazyLoadingMore ? (
+            <div className="space-y-3" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-lg bg-muted/20" />
+              ))}
+            </div>
+          ) : (
+            <div className="h-4" />
+          )}
+        </div>
       )}
     </div>
   );

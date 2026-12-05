@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Search } from "lucide-react";
 
@@ -24,6 +24,8 @@ type BrowseBank = {
   updated_at: string;
   visibility: BankVisibility;
 };
+
+const PAGE_SIZE = 24;
 
 const VISIBILITY_LABELS: Record<BankVisibility, string> = {
   public: "Public",
@@ -58,6 +60,10 @@ function formatUpdatedAt(value: string) {
 }
 
 const requiresAuth = (scope: Scope) => scope === "mine" || scope === "shared";
+
+function escapeIlike(value: string) {
+  return value.replace(/[,%()_]/g, (m) => `\\${m}`);
+}
 
 function LoadingRows() {
   return (
@@ -135,8 +141,18 @@ function BrowseContent() {
     requestedScope === "mine" || requestedScope === "shared" ? requestedScope : "all";
   const [banks, setBanks] = useState<BrowseBank[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
 
   const selectScope = (next: Scope) => {
     if (next === scope) return;
@@ -164,93 +180,103 @@ function BrowseContent() {
     }
   }, [authLoading, router, scope, user]);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (requiresAuth(scope) && !user) return;
+  const fetchPage = useCallback(
+    async (pageOffset: number, append: boolean) => {
+      if (authLoading) return;
+      if (requiresAuth(scope) && !user) return;
 
-    let active = true;
-    setLoading(true);
-    setError(null);
-    setBanks([]);
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      setError(null);
 
-    if (scope === "shared" && user) {
-      repository
-        .listSharedBanks(user)
-        .then((shared) => {
-          if (!active) return;
-          setBanks(
-            shared.map((bank) => ({
-              id: bank.id,
-              title: bank.title,
-              description: bank.description,
-              updated_at: bank.updatedAt,
-              visibility: bank.visibility,
-            })),
-          );
-          setLoading(false);
-        })
-        .catch((cause: unknown) => {
-          if (!active) return;
-          setError(cause instanceof Error ? cause.message : "Could not load shared banks");
-          setLoading(false);
-        });
+      try {
+        const needle = debouncedQuery.trim();
+        let rows: BrowseBank[] = [];
 
-      return () => {
-        active = false;
-      };
-    }
+        if (scope === "shared" && user) {
+          // Shared is a two-step query; keep it simple and paginate client-side.
+          const shared = await repository.listSharedBanks(user);
+          const filtered = needle
+            ? shared.filter((bank) =>
+                [bank.title, bank.description, VISIBILITY_LABELS[bank.visibility]]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(needle.toLowerCase()),
+              )
+            : shared;
+          rows = filtered.slice(pageOffset, pageOffset + PAGE_SIZE).map((bank) => ({
+            id: bank.id,
+            title: bank.title,
+            description: bank.description,
+            updated_at: bank.updatedAt,
+            visibility: bank.visibility,
+          }));
+          setHasMore(pageOffset + rows.length < filtered.length);
+        } else {
+          let request = supabase
+            .schema("qbase")
+            .from("banks")
+            .select("id, title, description, updated_at, visibility")
+            .order("updated_at", { ascending: false })
+            .range(pageOffset, pageOffset + PAGE_SIZE - 1);
 
-    const authorId = user?.id;
-    const base = supabase
-      .schema("qbase")
-      .from("banks")
-      .select("id, title, description, updated_at, visibility")
-      .order("updated_at", { ascending: false })
-      .limit(24);
+          if (scope === "all") {
+            request = request.eq("visibility", "public");
+          } else if (scope === "mine" && user) {
+            request = request.eq("author_id", user.id);
+          }
 
-    const request =
-      scope === "all"
-        ? base.eq("visibility", "public")
-        : authorId
-          ? base.eq("author_id", authorId)
-          : null;
+          if (needle) {
+            const safe = escapeIlike(needle);
+            request = request.or(`title.ilike.%${safe}%,description.ilike.%${safe}%`);
+          }
 
-    if (!request) return;
+          const { data, error: fetchError } = await request;
+          if (fetchError) throw fetchError;
+          rows = (data ?? []) as BrowseBank[];
+          setHasMore(rows.length === PAGE_SIZE);
+        }
 
-    request.then(({ data, error: fetchError }) => {
-      if (!active) return;
-      if (fetchError) {
-        setError(fetchError.message);
-      } else {
-        setBanks((data ?? []) as BrowseBank[]);
+        setBanks((prev) => (append ? [...prev, ...rows] : rows));
+        setOffset(pageOffset + rows.length);
+      } catch (cause: unknown) {
+        setError(cause instanceof Error ? cause.message : "Could not load banks");
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
       }
-      setLoading(false);
-    });
+    },
+    [authLoading, debouncedQuery, repository, scope, supabase, user],
+  );
 
-    return () => {
-      active = false;
-    };
-  }, [authLoading, repository, scope, supabase, user]);
+  useEffect(() => {
+    setOffset(0);
+    setHasMore(false);
+    void fetchPage(0, false);
+  }, [fetchPage]);
 
-  const filteredBanks = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return banks;
-
-    return banks.filter((bank) =>
-      [bank.title, bank.description, VISIBILITY_LABELS[bank.visibility]]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
+  useEffect(() => {
+    if (!hasMore || loading || loadingMore) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void fetchPage(offset, true);
+        }
+      },
+      { rootMargin: "200px" },
     );
-  }, [banks, query]);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fetchPage, hasMore, loading, loadingMore, offset]);
 
-  const hasSearch = query.trim().length > 0;
   const countLabel =
     scope === "all"
-      ? `${filteredBanks.length} public banks`
+      ? `${banks.length}${hasMore ? "+" : ""} public banks`
       : scope === "shared"
-        ? `${filteredBanks.length} banks shared with you`
-        : `${filteredBanks.length} my banks`;
+        ? `${banks.length}${hasMore ? "+" : ""} banks shared with you`
+        : `${banks.length}${hasMore ? "+" : ""} my banks`;
   const searchLabel =
     scope === "all"
       ? "Search public banks"
@@ -314,42 +340,42 @@ function BrowseContent() {
           </div>
         ) : loading || (requiresAuth(scope) && authLoading) ? (
           <LoadingRows />
-        ) : filteredBanks.length > 0 ? (
+        ) : banks.length > 0 ? (
           <div className="mt-8 border-t border-border">
-            {filteredBanks.map((bank) => (
+            {banks.map((bank) => (
               <BankRow key={bank.id} bank={bank} />
             ))}
+            {hasMore && (
+              <div ref={sentinelRef} className="py-2">
+                {loadingMore ? (
+                  <div aria-hidden="true">
+                    {[0, 1].map((item) => (
+                      <div
+                        key={item}
+                        className="h-20 animate-pulse border-b border-border bg-muted/10"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-6" />
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="mt-8 border-t border-border py-16 text-center">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-              {hasSearch
-                ? "No matches"
-                : scope === "all"
-                  ? "Empty library"
-                  : scope === "shared"
-                    ? "No shared banks"
-                    : "No banks yet"}
+              {query.trim() ? "No matches" : "Empty"}
             </p>
             <h2 className="mt-3 text-[22px] font-semibold tracking-tight">
-              {hasSearch
-                ? "Nothing here matches that search."
-                : scope === "all"
-                  ? "No public banks yet."
-                  : scope === "shared"
-                    ? "No banks have been shared with you."
-                    : "You haven’t created any banks."}
+              {query.trim() ? "Nothing here matches that search." : "No banks found."}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-muted-foreground">
-              {hasSearch
-                ? "Try a different title or description."
-                : scope === "all"
-                  ? "Published banks will appear here once they're shared."
-                  : scope === "shared"
-                    ? "When an author shares a private bank with you, it will appear here."
-                    : "Banks you create will appear here, including private ones."}
+              {query.trim()
+                ? "Try a different search term."
+                : "There are no banks to show for this view yet."}
             </p>
-            {hasSearch ? (
+            {query.trim() ? (
               <button
                 type="button"
                 onClick={() => setQuery("")}

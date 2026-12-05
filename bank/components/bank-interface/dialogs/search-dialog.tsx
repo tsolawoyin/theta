@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import {
@@ -10,27 +10,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useApp } from "@/app/provider/app-provider";
 import { useBank } from "@/bank/provider/bank-provider";
-import type { Root } from "@/bank/schema/constant";
-import Folder from "@/bank/schema/folder";
-import { isFolder, isQuestion } from "@/bank/helpers/container";
+import { createBankRepository } from "@/bank/repository/bank-repository";
+import type { BankQuestionSearchResult } from "@/bank/repository/bank-repository";
 import { htmlToText } from "@/bank/helpers/exports";
 import { questionTypeLabel } from "@/bank/question-types";
-import { questionSearchText } from "@/bank/question-types/text";
-import { Question } from "@/bank/schema/question";
+import { useUpdateSearchParams } from "@/hooks/useUpdatedSearchParams";
 import { cn } from "@/lib/utils";
-
-type Entry = { question: Question; folder: Folder | null; path: string };
-
-function collect(root: Root, folder: Folder | null, path: string, out: Entry[]) {
-  for (const child of root.values()) {
-    if (isQuestion(child)) {
-      out.push({ question: child, folder, path: path || "All questions" });
-    } else if (isFolder(child)) {
-      collect(child.nodes, child, path ? `${path} / ${child.title}` : child.title, out);
-    }
-  }
-}
 
 function Highlight({ text, query }: { text: string; query: string }) {
   if (!query) return <>{text}</>;
@@ -54,28 +41,19 @@ export default function SearchDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { bank, isOwner, setCurrentFolder, setCurrentEditingQuestion, setOpenEditor } = useBank();
+  const { bank, setCurrentFolder } = useBank();
+  const { supabase, db } = useApp();
+  const { setParams } = useUpdateSearchParams();
   const [query, setQuery] = useState("");
+  const [results, setResults] = useState<BankQuestionSearchResult[]>([]);
+  const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const entries = useMemo(() => {
-    const out: Entry[] = [];
-    if (bank) collect(bank.nodes, null, "", out);
-    return out;
-  }, [bank]);
-
-  const results = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return entries.slice(0, 8);
-    return entries
-      .filter(({ question }) => questionSearchText(question).toLowerCase().includes(needle))
-      .slice(0, 50);
-  }, [entries, query]);
 
   useEffect(() => {
     if (open) {
       setQuery("");
+      setResults([]);
       setActive(0);
       const timer = setTimeout(() => inputRef.current?.focus(), 60);
       return () => clearTimeout(timer);
@@ -86,12 +64,44 @@ export default function SearchDialog({
     setActive(0);
   }, [query]);
 
-  const choose = (entry: Entry) => {
-    setCurrentFolder(entry.folder);
-    if (isOwner) {
-      setCurrentEditingQuestion(entry.question);
-      setOpenEditor(true);
+  useEffect(() => {
+    if (!open || !bank) return;
+    const needle = query.trim();
+    if (!needle) {
+      setResults([]);
+      setLoading(false);
+      return;
     }
+
+    let activeReq = true;
+    setLoading(true);
+    const t = setTimeout(() => {
+      const repo = createBankRepository(supabase, db);
+      repo
+        .searchQuestions({ bankId: bank.id, query: needle, limit: 50 })
+        .then((rows) => {
+          if (!activeReq) return;
+          setResults(rows);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!activeReq) return;
+          setResults([]);
+          setLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      activeReq = false;
+      clearTimeout(t);
+    };
+  }, [bank, db, open, query, supabase]);
+
+  const choose = (entry: BankQuestionSearchResult) => {
+    // Navigate to the folder containing the question (root if none).
+    const parentId = entry.node.parent_id ?? null;
+    setCurrentFolder(null);
+    setParams({ f: parentId }, { replace: false });
     onOpenChange(false);
   };
 
@@ -144,14 +154,22 @@ export default function SearchDialog({
         </DialogHeader>
 
         <div className="max-h-[62dvh] overflow-y-auto">
-          {results.length === 0 ? (
+          {!query.trim() ? (
+            <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+              Type to search questions in this bank.
+            </p>
+          ) : loading ? (
+            <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+              Searching…
+            </p>
+          ) : results.length === 0 ? (
             <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">
               No questions match “{query.trim()}”.
             </p>
           ) : (
             <ul className="divide-y divide-border">
               {results.map((entry, index) => (
-                <li key={entry.question.id}>
+                <li key={entry.question.node_id}>
                   <button
                     type="button"
                     onClick={() => choose(entry)}
@@ -168,8 +186,10 @@ export default function SearchDialog({
                       />
                     </span>
                     <span className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
-                      <span className="truncate">{entry.path}</span>
-                      <span className="shrink-0">{questionTypeLabel(entry.question)}</span>
+                      <span className="truncate">
+                        {entry.node.parent_id ? "In folder" : "Root"}
+                      </span>
+                      <span className="shrink-0">{questionTypeLabel(entry.question.type)}</span>
                     </span>
                   </button>
                 </li>

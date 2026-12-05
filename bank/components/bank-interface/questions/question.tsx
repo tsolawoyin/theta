@@ -139,7 +139,7 @@ export function RenderQuestion({
           />
         </div>
 
-        {(!preview || (isOwner && editMode)) && (
+        {isOwner && (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -154,7 +154,7 @@ export function RenderQuestion({
               <MoreVertical className="size-[18px]" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44 p-1.5">
-              {isOwner && editMode && (
+              {editMode && (
                 <DropdownMenuItem
                   className={menuItemClass}
                   onClick={(ev) => {
@@ -167,17 +167,15 @@ export function RenderQuestion({
                   Edit
                 </DropdownMenuItem>
               )}
-              {!preview && (
-                <DropdownMenuItem className={menuItemClass} onClick={handleCopy}>
-                  {copied ? (
-                    <Check className="size-4" />
-                  ) : (
-                    <CopyIcon className="size-4" />
-                  )}
-                  {copied ? "Copied" : "Copy"}
-                </DropdownMenuItem>
-              )}
-              {isOwner && editMode && (
+              <DropdownMenuItem className={menuItemClass} onClick={handleCopy}>
+                {copied ? (
+                  <Check className="size-4" />
+                ) : (
+                  <CopyIcon className="size-4" />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </DropdownMenuItem>
+              {editMode && (
                 <DropdownMenuItem
                   variant="destructive"
                   className={menuItemClass}
