@@ -1,6 +1,7 @@
 "use client";
 
-import { Calculator } from "lucide-react";
+import { Calculator as CalculatorIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -8,6 +9,7 @@ import {
   useSessionTimer,
 } from "@/session/hooks/use-session-timer";
 import type Session from "@/session/schema/session";
+import Calculator from "./calculator";
 
 export default function SessionHeader({
   session,
@@ -18,6 +20,7 @@ export default function SessionHeader({
 }) {
   const { remainingSeconds } = useSessionTimer(session);
   const showTimer = session.mode === "exam" && session.durationSeconds !== null;
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   return (
     <header className="flex shrink-0 flex-col gap-2.5">
@@ -40,9 +43,11 @@ export default function SessionHeader({
             variant="ghost"
             size="icon"
             aria-label="Open calculator"
+            aria-expanded={calculatorOpen}
             className="size-11 rounded-full text-primary hover:bg-primary/10 hover:text-primary"
+            onClick={() => setCalculatorOpen(true)}
           >
-            <Calculator className="size-5.5" />
+            <CalculatorIcon className="size-5.5" />
           </Button>
           <Button
             type="button"
@@ -55,6 +60,8 @@ export default function SessionHeader({
           </Button>
         </div>
       </div>
+
+      <Calculator open={calculatorOpen} onOpenChange={setCalculatorOpen} />
     </header>
   );
 }
