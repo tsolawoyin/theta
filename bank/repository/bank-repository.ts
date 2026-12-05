@@ -669,6 +669,28 @@ export function createBankRepository(supabase: Supabase, db: ThetaDatabase) {
       });
     },
 
+    /** Dexie-only load (draft first, then author cache). Never hits the network. */
+    async loadLocal(bankId: string, viewer: User | null): Promise<LoadedBank> {
+      const draft = await readDraft(bankId, viewer);
+      if (draft) {
+        const bank = bankFromDraftSnapshot(draft.snapshot, viewer);
+        if (bank) {
+          return { bank, source: "draft", draftSavedAt: draft.saved_at };
+        }
+      }
+
+      const cached = await readRows(bankId);
+      if (cached && canUseCachedBank(cached, viewer)) {
+        return {
+          bank: toBank(cached, viewer),
+          source: "cache",
+          draftSavedAt: null,
+        };
+      }
+
+      return { bank: null, source: "cache", draftSavedAt: null };
+    },
+
     /** Author draft first, then author cache, then Supabase for everyone else. */
     async load(bankId: string, viewer: User | null): Promise<LoadedBank> {
       const draft = await readDraft(bankId, viewer);
