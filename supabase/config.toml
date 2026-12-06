@@ -13,7 +13,7 @@ port = 54321
 # endpoints. `public` and `graphql_public` schemas are included by default.
 schemas = ["public", "graphql_public", "qbase", "session"]
 # Extra schemas to add to the search_path of every request.
-extra_search_path = ["public", "extensions"]
+extra_search_path = ["public", "extensions", "qbase"]
 # The maximum number of rows returned from a view, table, or stored procedure. Limits payload size
 # for accidental or malicious requests.
 max_rows = 1000

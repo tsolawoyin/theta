@@ -70,7 +70,17 @@ export function createPracticeBankRepository(
           p_exams: input.exams as unknown as Json,
         });
 
-      if (error) throw new Error(friendlyCreateSessionError(error.code));
+      if (error) {
+        console.error("session.create_session failed", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        });
+        throw new Error(friendlyCreateSessionError(error.code), {
+          cause: error,
+        });
+      }
       if (!data) {
         throw new Error("Could not create the session. Please try again.");
       }
