@@ -22,7 +22,8 @@ import {
 } from "@/session/repository/practice-bank-repository";
 import { useAuth } from "@/user/provider/user-provider";
 import BankList from "./bank-list";
-import PracticeSkeleton from "./practice-skeleton";
+import PracticeShell from "./practice-shell";
+import { PracticeListSkeleton } from "./practice-skeleton";
 import {
   buildPracticeSpecs,
   capQuestionCount,
@@ -234,76 +235,48 @@ export default function NewSession() {
     });
   };
 
-  if (loading && banks.length === 0) {
-    return <PracticeSkeleton />;
-  }
+  const hasBanks = banks.length > 0;
+  const showListSkeleton = loading && !hasBanks;
+  const showListError = !!error && !hasBanks;
 
-  if (error && banks.length === 0) {
-    return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-5 pt-6 pb-28 sm:pt-10">
-        <header className="mb-3.5">
-          <h1 className="text-[32px] font-bold tracking-[-0.7px] text-foreground">
-            Practice
-          </h1>
-        </header>
-
-        <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center">
-          <p className="text-sm font-medium text-foreground">
-            Could not load practice banks
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">{error}</p>
-          <Button variant="outline" className="mt-4" onClick={refetch}>
-            <RefreshCw className="size-4" />
-            Try again
-          </Button>
-        </div>
-      </main>
-    );
-  }
+  const footerSummary =
+    totalSelectedQuestionCount > 0
+      ? `${examSpecs.length} ${examSpecs.length === 1 ? "exam" : "exams"}`
+      : "Select topics to practice";
 
   return (
     <>
-      <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-5 pt-6 pb-28 sm:pt-10">
-        <header className="mb-3.5">
-          <h1 className="text-[32px] font-bold tracking-[-0.7px] text-foreground">
-            Practice
-          </h1>
-        </header>
-
+      <PracticeShell
+        summary={footerSummary}
+        continueDisabled={totalSelectedQuestionCount === 0}
+        onContinue={() => setSettingsOpen(true)}
+      >
         <section>
-          <BankList
-            banks={banks}
-            expandedBankIds={expandedBankIds}
-            onToggleBank={toggleBank}
-            selectedBankIds={selectedBankIds}
-            selectedFolderIds={selectedFolderIds}
-            onToggleBankSelection={toggleBankSelection}
-            onToggleFolderSelection={toggleFolderSelection}
-          />
-        </section>
-
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold text-foreground">
-                {totalSelectedQuestionCount > 0
-                  ? `${examSpecs.length} ${
-                      examSpecs.length === 1 ? "exam" : "exams"
-                    }`
-                  : "Select topics to practice"}
+          {showListSkeleton ? (
+            <PracticeListSkeleton />
+          ) : showListError ? (
+            <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center">
+              <p className="text-sm font-medium text-foreground">
+                Could not load practice banks
               </p>
+              <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+              <Button variant="outline" className="mt-4" onClick={refetch}>
+                <RefreshCw className="size-4" />
+                Try again
+              </Button>
             </div>
-            <Button
-              type="button"
-              className="h-14 min-w-[150px] rounded-[18px] px-6 text-base font-bold"
-              disabled={totalSelectedQuestionCount === 0}
-              onClick={() => setSettingsOpen(true)}
-            >
-              Continue
-              <ArrowRight className="size-[18px]" />
-            </Button>
-          </div>
-        </div>
+          ) : (
+            <BankList
+              banks={banks}
+              expandedBankIds={expandedBankIds}
+              onToggleBank={toggleBank}
+              selectedBankIds={selectedBankIds}
+              selectedFolderIds={selectedFolderIds}
+              onToggleBankSelection={toggleBankSelection}
+              onToggleFolderSelection={toggleFolderSelection}
+            />
+          )}
+        </section>
 
         <Drawer
           open={settingsOpen}
@@ -499,7 +472,7 @@ export default function NewSession() {
             </DrawerFooter>
           </DrawerContent>
         </Drawer>
-      </main>
+      </PracticeShell>
     </>
   );
 }
