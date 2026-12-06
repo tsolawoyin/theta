@@ -3,6 +3,43 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      user_practice_banks: {
+        Row: {
+          bank_id: string;
+          created_at: string;
+          position: number;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bank_id: string;
+          created_at?: string;
+          position?: number;
+          user_id: string;
+        };
+        Update: {
+          bank_id?: string;
+          created_at?: string;
+          position?: number;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_practice_banks_bank_id_fkey";
+            columns: ["bank_id"];
+            isOneToOne: false;
+            referencedRelation: "banks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_practice_banks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_roles: {
         Row: {
           role: Database["public"]["Enums"]["user_role"];
@@ -407,6 +444,10 @@ export type Database = {
           rank: string;
         }[];
       };
+      list_practice_banks: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       load_bank: { Args: { p_bank_id: string }; Returns: Json };
       save_bank: {
         Args: {
@@ -608,7 +649,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      create_session: {
+        Args: {
+          p_duration_seconds: number | null;
+          p_exams: Json;
+          p_immediate_feedback: boolean;
+          p_mode: Database["session"]["Enums"]["session_mode"];
+        };
+        Returns: string;
+      };
     };
     Enums: {
       session_mode: "study" | "exam";

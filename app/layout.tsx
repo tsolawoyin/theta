@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -18,10 +17,10 @@ import {
   THEME_STORAGE_KEY,
 } from "@/lib/theme-colors";
 
-// The theme color is read from a cookie, so the document shell must render at
-// request time instead of being prerendered with a device-dependent color.
-export const instant = false;
-
+// Theme colors are static, so the viewport can be prerendered. Keeping it out
+// of request time lets routes use the static shell (and instant navigations)
+// instead of blocking on a dynamic root layout. The saved theme is still
+// mirrored to a cookie for the manifest.
 const APP_NAME = "theta";
 const APP_DEFAULT_TITLE = "theta";
 const APP_TITLE_TEMPLATE = "%s - theta";
@@ -119,21 +118,13 @@ const viewportBase: Viewport = {
   viewportFit: "cover",
 };
 
-export async function generateViewport(): Promise<Viewport> {
-  const cookieJar = await cookies();
-  const theme = cookieJar.get(THEME_COOKIE)?.value;
-  const selectedTheme = theme === "dark" || theme === "light" ? theme : null;
-
-  return {
-    ...viewportBase,
-    themeColor: selectedTheme
-      ? THEME_COLORS[selectedTheme]
-      : [
-          { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
-          { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
-        ],
-  };
-}
+export const viewport: Viewport = {
+  ...viewportBase,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
+  ],
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

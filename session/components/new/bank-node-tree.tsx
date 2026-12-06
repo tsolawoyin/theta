@@ -3,14 +3,11 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
-import { isFolder } from "@/bank/helpers/container";
-import { getChildrenSorted } from "@/bank/helpers/node-tree";
-import type { Root } from "@/bank/schema/constant";
-import type Folder from "@/bank/schema/folder";
+import type { PracticeFolder } from "@/session/schema/practice";
 import { Checkbox } from "@/components/ui/checkbox";
 
 type BankNodeTreeProps = {
-  nodes: Root;
+  folders: readonly PracticeFolder[];
   depth?: number;
   bankSelected: boolean;
   selectedFolderIds: ReadonlySet<string>;
@@ -24,15 +21,14 @@ function FolderNodeRow({
   selectedFolderIds,
   onToggleFolderSelection,
 }: {
-  folder: Folder;
+  folder: PracticeFolder;
   depth: number;
   bankSelected: boolean;
   selectedFolderIds: ReadonlySet<string>;
   onToggleFolderSelection: (folderId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const children = getChildrenSorted(folder.nodes).filter(isFolder);
-  const hasSubfolders = children.length > 0;
+  const hasSubfolders = folder.children.length > 0;
   const selected = bankSelected || selectedFolderIds.has(folder.id);
 
   return (
@@ -79,7 +75,7 @@ function FolderNodeRow({
           style={{ marginLeft: depth * 16 + 16 }}
         >
           <BankNodeTree
-            nodes={folder.nodes}
+            folders={folder.children}
             depth={depth + 1}
             bankSelected={bankSelected}
             selectedFolderIds={selectedFolderIds}
@@ -92,14 +88,12 @@ function FolderNodeRow({
 }
 
 export default function BankNodeTree({
-  nodes,
+  folders,
   depth = 0,
   bankSelected,
   selectedFolderIds,
   onToggleFolderSelection,
 }: BankNodeTreeProps) {
-  const folders = getChildrenSorted(nodes).filter(isFolder);
-
   if (folders.length === 0) {
     return (
       <p className="px-3.5 py-3 text-sm text-muted-foreground">

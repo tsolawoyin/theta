@@ -4,6 +4,7 @@ import { Check, X } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { choiceInstruction } from "@/bank/helpers/exports";
 import { Choice } from "@/bank/schema/question";
 import MathContent from "@/editor/render-math";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export default function ChoiceQuestion({
   onChange: (selectedOptionIds: number[]) => void;
 }) {
   const isSingle = question.selectionMode === "one";
+  const instruction = choiceInstruction(question);
   const pickedCanonical =
     isSingle && attempt?.selectedOptionIds.length
       ? attempt.selectedOptionIds[0]
@@ -134,6 +136,9 @@ export default function ChoiceQuestion({
 
   return (
     <div className="mt-5 flex flex-col gap-2.5">
+      {!isSingle && instruction ? (
+        <p className="text-[13px] font-semibold text-primary">{instruction}</p>
+      ) : null}
       {isSingle ? (
         <RadioGroup
           aria-label="Answer options"
@@ -157,7 +162,9 @@ export default function ChoiceQuestion({
       ) : (
         <div
           role="group"
-          aria-label="Answer options"
+          aria-label={
+            instruction ? `Answer options. ${instruction}` : "Answer options"
+          }
           className="flex flex-col gap-2.5"
         >
           {displayOrder.map((canonicalIndex, displayedPos) => {

@@ -3,8 +3,10 @@ export const THEME_COOKIE = "theta-theme";
 export const MANIFEST_URL = "/manifest.webmanifest";
 
 export const THEME_COLORS = {
-  dark: "#000000",
-  light: "#000000",
+  // Keep in sync with --background in app/globals.css so the browser/PWA
+  // status bar matches the app canvas.
+  light: "#ffffff",
+  dark: "#0f1316",
 } as const;
 
 export type ResolvedTheme = keyof typeof THEME_COLORS;

@@ -6,6 +6,13 @@ export type UserUpdate = Database["public"]["Tables"]["users"]["Update"];
 
 export type UserRole = Database["public"]["Enums"]["user_role"];
 
+export type UserPracticeBankRow =
+  Database["public"]["Tables"]["user_practice_banks"]["Row"];
+export type UserPracticeBankInsert =
+  Database["public"]["Tables"]["user_practice_banks"]["Insert"];
+export type UserPracticeBankUpdate =
+  Database["public"]["Tables"]["user_practice_banks"]["Update"];
+
 export type BankRow = Database["qbase"]["Tables"]["banks"]["Row"];
 export type BankInsert = Database["qbase"]["Tables"]["banks"]["Insert"];
 export type BankUpdate = Database["qbase"]["Tables"]["banks"]["Update"];

@@ -27,6 +27,7 @@ import Navigation from "./navigation";
 import Question from "./question";
 import QuestionPalette from "./question-palette";
 import SessionHeader from "./session-header";
+import SessionSkeleton from "./session-skeleton";
 
 export default function SessionUI() {
   const {
@@ -185,11 +186,7 @@ export default function SessionUI() {
   }, [getAttempt, questions, session, upsertAttempt, user?.id]);
 
   if (loading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center px-5 text-sm text-muted-foreground">
-        Loading session...
-      </div>
-    );
+    return <SessionSkeleton />;
   }
 
   if (!session) {

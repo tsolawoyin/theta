@@ -2,14 +2,12 @@
 
 import { ChevronDown, ChevronRight, Library } from "lucide-react";
 
-import type Bank from "@/bank/schema/bank";
+import type { PracticeBank } from "@/session/schema/practice";
 import { Checkbox } from "@/components/ui/checkbox";
 import BankNodeTree from "./bank-node-tree";
 
 export default function BankList({
   banks,
-  loading,
-  error,
   expandedBankIds,
   onToggleBank,
   selectedBankIds,
@@ -17,9 +15,7 @@ export default function BankList({
   onToggleBankSelection,
   onToggleFolderSelection,
 }: {
-  banks: Bank[];
-  loading: boolean;
-  error: string | null;
+  banks: readonly PracticeBank[];
   expandedBankIds: ReadonlySet<string>;
   onToggleBank: (bankId: string) => void;
   selectedBankIds: ReadonlySet<string>;
@@ -27,25 +23,13 @@ export default function BankList({
   onToggleBankSelection: (bankId: string) => void;
   onToggleFolderSelection: (folderId: string) => void;
 }) {
-  if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading local banks...</p>;
-  }
-
-  if (error) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {error}
-      </p>
-    );
-  }
-
   if (banks.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center">
         <Library className="mx-auto mb-2 size-5 text-muted-foreground" />
-        <p className="text-sm font-medium text-foreground">No local banks</p>
+        <p className="text-sm font-medium text-foreground">No practice banks</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Banks saved on this device will appear here.
+          Banks added to your practice list will appear here.
         </p>
       </div>
     );
@@ -87,7 +71,7 @@ export default function BankList({
             {expanded && (
               <div className="border-t border-border/60 bg-muted/10">
                 <BankNodeTree
-                  nodes={bank.nodes}
+                  folders={bank.folders}
                   bankSelected={selected}
                   selectedFolderIds={selectedFolderIds}
                   onToggleFolderSelection={onToggleFolderSelection}
