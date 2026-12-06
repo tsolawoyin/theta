@@ -14,6 +14,9 @@ type BankNodeTreeProps = {
   onToggleFolderSelection: (folderId: string) => void;
 };
 
+/** Keep long folder lists readable; the rest sit behind an explicit reveal. */
+const FOLDER_PREVIEW_LIMIT = 6;
+
 function FolderNodeRow({
   folder,
   depth,
@@ -94,6 +97,8 @@ export default function BankNodeTree({
   selectedFolderIds,
   onToggleFolderSelection,
 }: BankNodeTreeProps) {
+  const [showAll, setShowAll] = useState(false);
+
   if (folders.length === 0) {
     return (
       <p className="px-3.5 py-3 text-sm text-muted-foreground">
@@ -102,9 +107,15 @@ export default function BankNodeTree({
     );
   }
 
+  const hasHiddenFolders = folders.length > FOLDER_PREVIEW_LIMIT;
+  const visibleFolders =
+    showAll || !hasHiddenFolders
+      ? folders
+      : folders.slice(0, FOLDER_PREVIEW_LIMIT);
+
   return (
     <div className="divide-y divide-border/60">
-      {folders.map((folder) => (
+      {visibleFolders.map((folder) => (
         <FolderNodeRow
           key={folder.id}
           folder={folder}
@@ -114,6 +125,18 @@ export default function BankNodeTree({
           onToggleFolderSelection={onToggleFolderSelection}
         />
       ))}
+
+      {hasHiddenFolders && !showAll && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="flex w-full items-center gap-1.5 py-3 pr-3.5 text-left text-sm font-semibold text-primary transition-colors hover:bg-muted/40"
+          style={{ paddingLeft: depth * 16 + 14 }}
+        >
+          Show {folders.length - FOLDER_PREVIEW_LIMIT} more
+          <ChevronDown className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
