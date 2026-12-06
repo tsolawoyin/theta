@@ -260,7 +260,7 @@ export default function Question({
     <section className={cn("flex flex-col", className)}>
       <MathContent
         html={question.body}
-        className="text-2xl font-semibold leading-[1.2] tracking-tight text-foreground"
+        className="text-2xl leading-[1.2] tracking-tight text-foreground"
       />
 
       {showFeedback && !isChoiceLike && (
